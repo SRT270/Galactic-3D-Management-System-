@@ -1,0 +1,113 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 240 10% 98%;          /* #F8F9FA */
+    --foreground: 0 0% 7%;              /* #111111 */
+
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 0 0% 7%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 7%;
+
+    --primary: 357 66% 51%;             /* #D32F2F - Galactic Crimson */
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 357 73% 41%;       /* #B71C1C */
+
+    --secondary: 240 5% 94%;
+    --secondary-foreground: 0 0% 15%;
+
+    --muted: 240 5% 92%;
+    --muted-foreground: 0 0% 45%;       /* #8C8C8C */
+
+    --accent: 0 79% 55%;                /* #E53935 */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 6% 90%;               /* #EAEAEA */
+    --input: 240 6% 90%;
+    --ring: 357 66% 51%;
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 240 6% 4%;            /* #0B0B0C - Deep Space Charcoal */
+    --foreground: 0 0% 98%;             /* #F8F9FA */
+
+    --card: 240 4% 8%;                  /* #141416 - Technical Graphite */
+    --card-foreground: 0 0% 98%;
+
+    --popover: 240 6% 13%;              /* #1F1F23 - Elevated Surface */
+    --popover-foreground: 0 0% 98%;
+
+    --primary: 357 66% 51%;             /* #D32F2F - Galactic Crimson */
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: 357 73% 41%;       /* #B71C1C */
+
+    --secondary: 240 5% 15%;
+    --secondary-foreground: 0 0% 98%;
+
+    --muted: 240 5% 18%;
+    --muted-foreground: 0 0% 65%;
+
+    --accent: 0 79% 55%;                /* #E53935 */
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 62% 30%;
+    --destructive-foreground: 0 0% 98%;
+
+    --border: 240 5% 18%;               /* #27272A */
+    --input: 240 5% 18%;
+    --ring: 357 66% 51%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground antialiased selection:bg-galactic-crimson selection:text-white;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+}
+
+/* Custom scrollbars for data tables and dense views */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(140, 140, 140, 0.3);
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(211, 47, 47, 0.6);
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.glass-surface {
+  @apply bg-card/80 backdrop-blur-xl border border-border/70 shadow-sm;
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Galactic 3D HRMS",
+  "short_name": "HRMS",
+  "description": "Internal HR & team‑management platform for Galactic 3D.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#D32F2F",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/images/galactic-logo-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/images/galactic-logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

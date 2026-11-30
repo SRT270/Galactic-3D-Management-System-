@@ -1,0 +1,502 @@
+import { createClient } from "@/lib/supabase/client";
+import { Employee, CreateEmployeeInput, UpdateEmployeeInput } from "./employee.types";
+
+// Initial seed employees for local state / hydrated demo mode
+const INITIAL_EMPLOYEES: Employee[] = [
+  {
+    id: "10000000-0000-0000-0000-000000000001",
+    userId: "00000000-0000-0000-0000-000000000001",
+    employeeId: "G3D-EMP-001",
+    firstName: "Meghana",
+    lastName: "Kumari",
+    fullName: "Meghana Kumari",
+    email: "admin@galactic-3d.com",
+    phone: "+91 98450 11001",
+    department: "Administration & HR",
+    designation: "Head of HR & Operations",
+    joiningDate: "2023-01-15",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2023-01-15T00:00:00Z",
+    updatedAt: "2023-01-15T00:00:00Z",
+  },
+  // Tech Department
+  {
+    id: "10000000-0000-0000-0000-000000000002",
+    userId: "00000000-0000-0000-0000-000000000002",
+    employeeId: "G3D-EMP-002",
+    firstName: "Preethi",
+    lastName: "",
+    fullName: "Preethi",
+    email: "preethi@galactic-3d.com",
+    phone: "+91 98450 11002",
+    department: "Tech Department",
+    designation: "Web & Application Developer",
+    joiningDate: "2023-03-01",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2023-03-01T00:00:00Z",
+    updatedAt: "2023-03-01T00:00:00Z",
+  },
+  {
+    id: "10000000-0000-0000-0000-000000000003",
+    userId: "00000000-0000-0000-0000-000000000003",
+    employeeId: "G3D-EMP-003",
+    firstName: "V S",
+    lastName: "Kiran",
+    fullName: "V S Kiran",
+    email: "vskiran@galactic-3d.com",
+    phone: "+91 98450 11003",
+    department: "Tech Department",
+    designation: "Application & Tools Developer",
+    joiningDate: "2023-06-15",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2023-06-15T00:00:00Z",
+    updatedAt: "2023-06-15T00:00:00Z",
+  },
+  // Business Department
+  {
+    id: "10000000-0000-0000-0000-000000000004",
+    userId: "00000000-0000-0000-0000-000000000004",
+    employeeId: "G3D-EMP-004",
+    firstName: "Akshay",
+    lastName: "",
+    fullName: "Akshay",
+    email: "akshay@galactic-3d.com",
+    phone: "+91 98450 11004",
+    department: "Business Department",
+    designation: "Business Development Lead",
+    joiningDate: "2023-08-10",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2023-08-10T00:00:00Z",
+    updatedAt: "2023-08-10T00:00:00Z",
+  },
+  {
+    id: "10000000-0000-0000-0000-000000000005",
+    userId: "00000000-0000-0000-0000-000000000005",
+    employeeId: "G3D-EMP-005",
+    firstName: "Sehrish",
+    lastName: "Mushtaq",
+    fullName: "Sehrish Mushtaq",
+    email: "sehrish.mushtaq@galactic-3d.com",
+    phone: "+91 98450 11005",
+    department: "Business Department",
+    designation: "Business & Contract Manufacturing Lead",
+    joiningDate: "2023-11-20",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2023-11-20T00:00:00Z",
+    updatedAt: "2023-11-20T00:00:00Z",
+  },
+  // Digital Team
+  {
+    id: "10000000-0000-0000-0000-000000000006",
+    userId: "00000000-0000-0000-0000-000000000006",
+    employeeId: "G3D-EMP-006",
+    firstName: "Sohana",
+    lastName: "",
+    fullName: "Sohana",
+    email: "sohana@galactic-3d.com",
+    phone: "+91 98450 11006",
+    department: "Digital Team",
+    designation: "Social Media & Digital Lead",
+    joiningDate: "2024-01-08",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2024-01-08T00:00:00Z",
+    updatedAt: "2024-01-08T00:00:00Z",
+  },
+  // Research & Development (R&D)
+  {
+    id: "10000000-0000-0000-0000-000000000007",
+    userId: "00000000-0000-0000-0000-000000000007",
+    employeeId: "G3D-EMP-007",
+    firstName: "Rachana",
+    lastName: "",
+    fullName: "Rachana",
+    email: "rachana@galactic-3d.com",
+    phone: "+91 98450 11007",
+    department: "Research & Development (R&D)",
+    designation: "R&D Engineer",
+    joiningDate: "2024-02-15",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2024-02-15T00:00:00Z",
+    updatedAt: "2024-02-15T00:00:00Z",
+  },
+  {
+    id: "10000000-0000-0000-0000-000000000008",
+    userId: "00000000-0000-0000-0000-000000000008",
+    employeeId: "G3D-EMP-008",
+    firstName: "Punith",
+    lastName: "S",
+    fullName: "Punith S",
+    email: "punith.s@galactic-3d.com",
+    phone: "+91 98450 11008",
+    department: "Research & Development (R&D)",
+    designation: "R&D Engineer",
+    joiningDate: "2024-04-01",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2024-04-01T00:00:00Z",
+    updatedAt: "2024-04-01T00:00:00Z",
+  },
+  {
+    id: "10000000-0000-0000-0000-000000000009",
+    userId: "00000000-0000-0000-0000-000000000009",
+    employeeId: "G3D-EMP-009",
+    firstName: "Krish",
+    lastName: "V",
+    fullName: "Krish V",
+    email: "krish.v@galactic-3d.com",
+    phone: "+91 98450 11009",
+    department: "Research & Development (R&D)",
+    designation: "R&D Engineer",
+    joiningDate: "2024-05-10",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2024-05-10T00:00:00Z",
+    updatedAt: "2024-05-10T00:00:00Z",
+  },
+  {
+    id: "10000000-0000-0000-0000-000000000010",
+    userId: "00000000-0000-0000-0000-000000000010",
+    employeeId: "G3D-EMP-010",
+    firstName: "Sneha",
+    lastName: "Rokaya T",
+    fullName: "Sneha Rokaya T",
+    email: "sneha.rokaya@galactic-3d.com",
+    phone: "+91 98450 11010",
+    department: "Research & Development (R&D)",
+    designation: "R&D Engineer",
+    joiningDate: "2024-06-15",
+    employmentType: "Full-Time",
+    workMode: "Office",
+    isActive: true,
+    createdAt: "2024-06-15T00:00:00Z",
+    updatedAt: "2024-06-15T00:00:00Z",
+  },
+];
+
+export class EmployeeService {
+  private static STORAGE_KEY = "g3d_employees_registry_v2";
+  private static SEQUENCE_KEY = "g3d_employee_seq_counter_v2";
+
+  private static isSupabaseConfigured(): boolean {
+    return !!(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+  }
+
+  private static getStoredEmployees(): Employee[] {
+    if (typeof window === "undefined") return INITIAL_EMPLOYEES;
+    try {
+      const data = localStorage.getItem(this.STORAGE_KEY);
+      if (data) {
+        return JSON.parse(data);
+      }
+    } catch {}
+    this.saveStoredEmployees(INITIAL_EMPLOYEES);
+    return INITIAL_EMPLOYEES;
+  }
+
+  private static saveStoredEmployees(employees: Employee[]): void {
+    if (typeof window === "undefined") return;
+    try {
+      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(employees));
+    } catch {}
+  }
+
+  /**
+   * Generates next sequential employee ID (e.g. G3D-EMP-009)
+   * Prevents duplicates and never reuses deactivated IDs.
+   */
+  public static generateNextEmployeeId(): string {
+    const employees = this.getStoredEmployees();
+    
+    // Find highest numerical suffix currently or historically registered
+    let maxSeq = 10;
+    for (const emp of employees) {
+      const match = emp.employeeId.match(/G3D-EMP-(\d+)/);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (num > maxSeq) maxSeq = num;
+      }
+    }
+
+    // Check localStorage counter if higher
+    if (typeof window !== "undefined") {
+      const storedSeq = localStorage.getItem(this.SEQUENCE_KEY);
+      if (storedSeq) {
+        const parsed = parseInt(storedSeq, 10);
+        if (parsed > maxSeq) maxSeq = parsed;
+      }
+    }
+
+    const nextSeq = maxSeq + 1;
+    if (typeof window !== "undefined") {
+      localStorage.setItem(this.SEQUENCE_KEY, nextSeq.toString());
+    }
+
+    return `G3D-EMP-${String(nextSeq).padStart(3, "0")}`;
+  }
+
+  /**
+   * Fetch all employees with optional filters
+   */
+  public static async getEmployees(filters?: {
+    search?: string;
+    department?: string;
+    workMode?: string;
+    status?: "active" | "inactive" | "all";
+  }): Promise<Employee[]> {
+    if (this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        let query = supabase.from("employees").select("*");
+
+        if (filters?.department && filters.department !== "All") {
+          query = query.eq("department", filters.department);
+        }
+        if (filters?.workMode && filters.workMode !== "All") {
+          query = query.eq("work_mode", filters.workMode);
+        }
+        if (filters?.status === "active") {
+          query = query.eq("is_active", true);
+        } else if (filters?.status === "inactive") {
+          query = query.eq("is_active", false);
+        }
+
+        const { data, error } = await query;
+        if (!error && data) {
+          return data.map((d: any) => ({
+            id: d.id,
+            userId: d.user_id,
+            employeeId: d.employee_id,
+            firstName: d.first_name,
+            lastName: d.last_name,
+            fullName: `${d.first_name} ${d.last_name}`,
+            email: d.email,
+            phone: d.phone,
+            department: d.department,
+            designation: d.designation,
+            joiningDate: d.joining_date,
+            employmentType: d.employment_type,
+            workMode: d.work_mode,
+            isActive: d.is_active,
+            createdAt: d.created_at,
+            updatedAt: d.updated_at,
+          }));
+        }
+      }
+    }
+
+    // Demo Mode local filter
+    let list = this.getStoredEmployees();
+
+    if (filters?.department && filters.department !== "All") {
+      list = list.filter((e) => e.department === filters.department);
+    }
+
+    if (filters?.workMode && filters.workMode !== "All") {
+      list = list.filter((e) => e.workMode === filters.workMode);
+    }
+
+    if (filters?.status === "active") {
+      list = list.filter((e) => e.isActive);
+    } else if (filters?.status === "inactive") {
+      list = list.filter((e) => !e.isActive);
+    }
+
+    if (filters?.search?.trim()) {
+      const q = filters.search.trim().toLowerCase();
+      list = list.filter(
+        (e) =>
+          e.fullName.toLowerCase().includes(q) ||
+          e.employeeId.toLowerCase().includes(q) ||
+          e.email.toLowerCase().includes(q) ||
+          e.designation.toLowerCase().includes(q) ||
+          e.department.toLowerCase().includes(q)
+      );
+    }
+
+    return list;
+  }
+
+  /**
+   * Get single employee by ID or employeeId
+   */
+  public static async getEmployeeById(id: string): Promise<Employee | null> {
+    const list = this.getStoredEmployees();
+    return list.find((e) => e.id === id || e.employeeId === id) || null;
+  }
+
+  /**
+   * Onboard a new employee (HR / Admin only)
+   */
+  public static async createEmployee(input: CreateEmployeeInput): Promise<Employee> {
+    const employees = this.getStoredEmployees();
+
+    // Check duplicate email
+    if (employees.some((e) => e.email.toLowerCase() === input.email.trim().toLowerCase())) {
+      throw new Error(`An employee with email "${input.email}" already exists.`);
+    }
+
+    const employeeId = this.generateNextEmployeeId();
+    const newEmployee: Employee = {
+      id: crypto.randomUUID ? crypto.randomUUID() : `emp-${Date.now()}`,
+      employeeId,
+      firstName: input.firstName.trim(),
+      lastName: input.lastName.trim(),
+      fullName: `${input.firstName.trim()} ${input.lastName.trim()}`,
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone.trim(),
+      department: input.department,
+      designation: input.designation.trim(),
+      joiningDate: input.joiningDate,
+      employmentType: input.employmentType,
+      workMode: input.workMode,
+      isActive: true,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+
+    employees.unshift(newEmployee);
+    this.saveStoredEmployees(employees);
+
+    return newEmployee;
+  }
+
+  /**
+   * Update employee details (HR / Admin only)
+   */
+  public static async updateEmployee(id: string, input: UpdateEmployeeInput): Promise<Employee> {
+    const employees = this.getStoredEmployees();
+    const index = employees.findIndex((e) => e.id === id || e.employeeId === id);
+
+    if (index === -1) {
+      throw new Error("Employee record not found.");
+    }
+
+    const existing = employees[index];
+    const newFullName =
+      input.firstName || input.lastName
+        ? `${(input.firstName || existing.firstName).trim()} ${(input.lastName || existing.lastName).trim()}`
+        : existing.fullName;
+
+    const updated: Employee = {
+      ...existing,
+      ...input,
+      fullName: newFullName,
+      updatedAt: new Date().toISOString(),
+    };
+
+    employees[index] = updated;
+    this.saveStoredEmployees(employees);
+
+    // Propagate name change everywhere: active session, demo users, attendance records, tasks, leaves
+    if (typeof window !== "undefined") {
+      try {
+        // 1. Update active session user if matching
+        const sessionRaw = localStorage.getItem("g3d_active_user");
+        if (sessionRaw) {
+          const session = JSON.parse(sessionRaw);
+          if (session.employeeId === updated.employeeId || session.id === updated.id || session.email === updated.email) {
+            session.fullName = updated.fullName;
+            if (updated.department) session.department = updated.department;
+            if (updated.designation) session.designation = updated.designation;
+            localStorage.setItem("g3d_active_user", JSON.stringify(session));
+          }
+        }
+
+        // 2. Update registered demo users
+        const registeredRaw = localStorage.getItem("g3d_registered_users");
+        if (registeredRaw) {
+          const registered = JSON.parse(registeredRaw);
+          for (const key of Object.keys(registered)) {
+            if (registered[key].employeeId === updated.employeeId || registered[key].email === updated.email) {
+              registered[key].fullName = updated.fullName;
+              if (updated.department) registered[key].department = updated.department;
+              if (updated.designation) registered[key].designation = updated.designation;
+            }
+          }
+          localStorage.setItem("g3d_registered_users", JSON.stringify(registered));
+        }
+
+        // 3. Update attendance records employeeName
+        const attendanceRaw = localStorage.getItem("g3d_attendance_records");
+        if (attendanceRaw) {
+          const attendanceList = JSON.parse(attendanceRaw);
+          let changed = false;
+          attendanceList.forEach((att: any) => {
+            if (att.empCode === updated.employeeId || att.employeeId === updated.id) {
+              att.employeeName = updated.fullName;
+              if (updated.department) att.department = updated.department;
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem("g3d_attendance_records", JSON.stringify(attendanceList));
+          }
+        }
+
+        // 4. Update task assignments
+        const tasksRaw = localStorage.getItem("g3d_tasks_v1");
+        if (tasksRaw) {
+          const tasksList = JSON.parse(tasksRaw);
+          let changed = false;
+          tasksList.forEach((t: any) => {
+            if (t.assigneeId === updated.employeeId || t.assigneeId === updated.id) {
+              t.assigneeName = updated.fullName;
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem("g3d_tasks_v1", JSON.stringify(tasksList));
+          }
+        }
+
+        // 5. Update leave requests
+        const leavesRaw = localStorage.getItem("g3d_leave_requests");
+        if (leavesRaw) {
+          const leavesList = JSON.parse(leavesRaw);
+          let changed = false;
+          leavesList.forEach((l: any) => {
+            if (l.empCode === updated.employeeId || l.employeeId === updated.id) {
+              l.employeeName = updated.fullName;
+              if (updated.department) l.department = updated.department;
+              changed = true;
+            }
+          });
+          if (changed) {
+            localStorage.setItem("g3d_leave_requests", JSON.stringify(leavesList));
+          }
+        }
+      } catch (e) {
+        console.warn("Failed to propagate employee update:", e);
+      }
+    }
+
+    return updated;
+  }
+
+  /**
+   * Toggle employee active status (HR / Admin only)
+   * Never deletes records to maintain historical attendance integrity.
+   */
+  public static async toggleEmployeeStatus(id: string, isActive: boolean): Promise<Employee> {
+    return this.updateEmployee(id, { isActive });
+  }
+}

@@ -1,0 +1,373 @@
+"use client";
+
+import * as React from "react";
+import { useTheme } from "next-themes";
+import { useAuth } from "@/features/auth/auth-context";
+import {
+  Settings,
+  Moon,
+  Sun,
+  Monitor,
+  ShieldCheck,
+  User,
+  Lock,
+  CheckCircle2,
+  AlertCircle,
+  Building2,
+  Sliders,
+  Database,
+} from "lucide-react";
+import { AuthService } from "@/features/auth/auth.service";
+
+export default function SettingsPage() {
+  const { theme, setTheme } = useTheme();
+  const { user, updateUserTheme } = useAuth();
+  const isAdmin = user?.role === "ADMIN / HR";
+
+  const [activeTab, setActiveTab] = React.useState<"personal" | "admin">("personal");
+
+  // Password state
+  const [currentPassword, setCurrentPassword] = React.useState("");
+  const [newPassword, setNewPassword] = React.useState("");
+  const [confirmPassword, setConfirmPassword] = React.useState("");
+  const [passwordLoading, setPasswordLoading] = React.useState(false);
+  const [passwordSuccess, setPasswordSuccess] = React.useState(false);
+  const [passwordError, setPasswordError] = React.useState("");
+
+  // Admin company settings state
+  const [companyName, setCompanyName] = React.useState("Galactic 3D Additive Manufacturing Pvt Ltd");
+  const [headquarters, setHeadquarters] = React.useState("Cambridge IT Additive Center, Bangalore, India");
+  const [workHoursDaily, setWorkHoursDaily] = React.useState("8.0");
+  const [autoApproveRemote, setAutoApproveRemote] = React.useState(false);
+  const [adminSaved, setAdminSaved] = React.useState(false);
+
+  const handleThemeChange = (newTheme: "light" | "dark" | "system") => {
+    setTheme(newTheme);
+    updateUserTheme(newTheme);
+  };
+
+  const handlePasswordChange = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPasswordError("");
+    setPasswordSuccess(false);
+
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters long.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+
+    setPasswordLoading(true);
+    try {
+      await AuthService.updatePassword(newPassword);
+      setPasswordSuccess(true);
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+    } catch (err: any) {
+      setPasswordError(err?.message || "Failed to change password.");
+    } finally {
+      setPasswordLoading(false);
+    }
+  };
+
+  const handleSaveAdminSettings = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAdminSaved(true);
+    setTimeout(() => setAdminSaved(false), 3000);
+  };
+
+  return (
+    <div className="space-y-6 max-w-4xl">
+      {/* Header */}
+      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm">
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center">
+            <Settings className="h-6 w-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Settings & Preferences</h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Personal workstation preferences, security credentials, and company parameters.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs */}
+      <div className="flex items-center gap-2 border-b border-border pb-2 text-xs">
+        <button
+          onClick={() => setActiveTab("personal")}
+          className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium transition-colors ${
+            activeTab === "personal"
+              ? "bg-primary text-white font-semibold"
+              : "text-muted-foreground hover:text-foreground hover:bg-muted"
+          }`}
+        >
+          <User className="h-3.5 w-3.5" />
+          <span>Personal Preferences</span>
+        </button>
+
+        {isAdmin && (
+          <button
+            onClick={() => setActiveTab("admin")}
+            className={`flex items-center gap-2 px-3.5 py-1.5 rounded-lg font-medium transition-colors ${
+              activeTab === "admin"
+                ? "bg-primary text-white font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-muted"
+            }`}
+          >
+            <Sliders className="h-3.5 w-3.5" />
+            <span>Administrative Controls</span>
+          </button>
+        )}
+      </div>
+
+      {activeTab === "personal" ? (
+        <>
+          {/* Account Profile Card */}
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+            <div className="flex items-center justify-between border-b border-border pb-4">
+              <div>
+                <h3 className="text-sm font-bold text-foreground">Employee Profile Information</h3>
+                <p className="text-xs text-muted-foreground">Corporate identity and facility assignment.</p>
+              </div>
+              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
+                {user?.role}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+              <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
+                <span className="text-[10px] font-mono text-muted-foreground uppercase">Employee ID</span>
+                <p className="text-sm font-mono font-bold text-foreground">{user?.employeeId || "G3D-EMP-001"}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
+                <span className="text-[10px] font-mono text-muted-foreground uppercase">Full Name</span>
+                <p className="text-sm font-bold text-foreground truncate">{user?.fullName || "Meghana Kumari"}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
+                <span className="text-[10px] font-mono text-muted-foreground uppercase">Department</span>
+                <p className="text-sm font-semibold text-foreground truncate">{user?.department || "Administration"}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
+                <span className="text-[10px] font-mono text-muted-foreground uppercase">Designation</span>
+                <p className="text-sm font-semibold text-foreground truncate">{user?.designation || "Operations"}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Theme Preference Section */}
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">Theme & Interface Appearance</h3>
+              <p className="text-xs text-muted-foreground">
+                Saved individually per account and restored on login.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => handleThemeChange("light")}
+                className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                  theme === "light"
+                    ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/30"
+                    : "border-border bg-card hover:bg-muted/50 text-foreground"
+                }`}
+              >
+                <Sun className="h-5 w-5 text-amber-500 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold">Light Theme</p>
+                  <p className="text-[11px] text-muted-foreground">Clean industrial slate with Galactic Crimson accents.</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleThemeChange("dark")}
+                className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                  theme === "dark"
+                    ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/30"
+                    : "border-border bg-card hover:bg-muted/50 text-foreground"
+                }`}
+              >
+                <Moon className="h-5 w-5 text-galactic-accent shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold">Dark Theme</p>
+                  <p className="text-[11px] text-muted-foreground">Deep Space Charcoal for technical workstations.</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleThemeChange("system")}
+                className={`p-4 rounded-2xl border text-left flex items-start gap-3 transition-all ${
+                  theme === "system"
+                    ? "border-primary bg-primary/5 text-primary ring-1 ring-primary/30"
+                    : "border-border bg-card hover:bg-muted/50 text-foreground"
+                }`}
+              >
+                <Monitor className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs font-bold">System Default</p>
+                  <p className="text-[11px] text-muted-foreground">Matches your operating system's display mode.</p>
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Password Management */}
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">Password & Credentials</h3>
+              <p className="text-xs text-muted-foreground">Change your corporate access credentials.</p>
+            </div>
+
+            {passwordSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Your corporate password was successfully updated.</span>
+              </div>
+            )}
+
+            {passwordError && (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{passwordError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handlePasswordChange} className="space-y-4 max-w-md pt-1">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">Current Password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="password"
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">New Password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="password"
+                    required
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Min 8 characters"
+                    className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-foreground">Confirm New Password</label>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                  <input
+                    type="password"
+                    required
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Repeat new password"
+                    className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={passwordLoading}
+                className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-sm transition-all disabled:opacity-50"
+              >
+                {passwordLoading ? "Updating..." : "Update Password"}
+              </button>
+            </form>
+          </div>
+        </>
+      ) : (
+        /* Administrative Tab (HR / Admin Exclusive) */
+        <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-6">
+          <div className="border-b border-border pb-4">
+            <h3 className="text-sm font-bold text-foreground">Company Parameters & Operational Thresholds</h3>
+            <p className="text-xs text-muted-foreground">
+              Facility parameters for Galactic 3D Additive Manufacturing Center.
+            </p>
+          </div>
+
+          {adminSaved && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>Administrative parameters saved successfully.</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveAdminSettings} className="space-y-4 max-w-lg text-xs">
+            <div className="space-y-1">
+              <label className="font-semibold text-foreground">Corporate Entity Name</label>
+              <input
+                type="text"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-foreground">Facility & Headquarters Location</label>
+              <input
+                type="text"
+                value={headquarters}
+                onChange={(e) => setHeadquarters(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-semibold text-foreground">Standard Shift Duration (Hours)</label>
+              <input
+                type="number"
+                step="0.5"
+                value={workHoursDaily}
+                onChange={(e) => setWorkHoursDaily(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 pt-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={autoApproveRemote}
+                onChange={(e) => setAutoApproveRemote(e.target.checked)}
+                className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
+              />
+              <span className="text-foreground">Allow DfAM simulation specialists to auto-log WFH shifts</span>
+            </label>
+
+            <div className="pt-3">
+              <button
+                type="submit"
+                className="px-5 py-2 rounded-xl bg-primary text-white font-bold hover:bg-primary-hover shadow-md shadow-primary/20"
+              >
+                Save System Parameters
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}
