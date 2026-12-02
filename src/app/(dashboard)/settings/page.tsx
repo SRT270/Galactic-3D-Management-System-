@@ -16,15 +16,77 @@ import {
   Building2,
   Sliders,
   Database,
+  Mail,
+  Phone,
 } from "lucide-react";
 import { AuthService } from "@/features/auth/auth.service";
+import { EmployeeService } from "@/features/employees/employee.service";
 
 export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
-  const { user, updateUserTheme } = useAuth();
+  const { user, updateUserTheme, refreshUser } = useAuth();
   const isAdmin = user?.role === "ADMIN / HR";
 
   const [activeTab, setActiveTab] = React.useState<"personal" | "admin">("personal");
+
+  // Profile Info state
+  const [firstName, setFirstName] = React.useState("");
+  const [lastName, setLastName] = React.useState("");
+  const [profileEmail, setProfileEmail] = React.useState("");
+  const [profilePhone, setProfilePhone] = React.useState("");
+  const [profileLoading, setProfileLoading] = React.useState(false);
+  const [profileSuccess, setProfileSuccess] = React.useState(false);
+  const [profileError, setProfileError] = React.useState("");
+
+  React.useEffect(() => {
+    async function loadProfile() {
+      if (!user) return;
+      const emp = await EmployeeService.getEmployeeById(user.employeeId);
+      if (emp) {
+        setFirstName(emp.firstName || "");
+        setLastName(emp.lastName || "");
+        setProfileEmail(emp.email || user.email || "");
+        setProfilePhone(emp.phone || "");
+      } else {
+        const parts = (user.fullName || "").trim().split(/\s+/);
+        setFirstName(parts[0] || "");
+        setLastName(parts.slice(1).join(" "));
+        setProfileEmail(user.email || "");
+        setProfilePhone("");
+      }
+    }
+    loadProfile();
+  }, [user]);
+
+  const handleProfileSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) return;
+    setProfileError("");
+    setProfileSuccess(false);
+    setProfileLoading(true);
+    try {
+      const updated = await EmployeeService.updateOwnProfile({
+        employeeId: user.employeeId,
+        userId: user.id,
+        currentEmail: user.email,
+        firstName,
+        lastName,
+        email: profileEmail,
+        phone: profilePhone,
+      });
+      setFirstName(updated.firstName);
+      setLastName(updated.lastName);
+      setProfileEmail(updated.email);
+      setProfilePhone(updated.phone);
+      refreshUser();
+      setProfileSuccess(true);
+      setTimeout(() => setProfileSuccess(false), 4000);
+    } catch (err: any) {
+      setProfileError(err?.message || "Failed to update profile information.");
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   // Password state
   const [currentPassword, setCurrentPassword] = React.useState("");
@@ -130,25 +192,23 @@ export default function SettingsPage() {
       {activeTab === "personal" ? (
         <>
           {/* Account Profile Card */}
-          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-4">
+          <div className="rounded-3xl border border-border bg-card p-6 shadow-sm space-y-5">
             <div className="flex items-center justify-between border-b border-border pb-4">
               <div>
                 <h3 className="text-sm font-bold text-foreground">Employee Profile Information</h3>
-                <p className="text-xs text-muted-foreground">Corporate identity and facility assignment.</p>
+                <p className="text-xs text-muted-foreground">
+                  View your assignment and update your name, email, and phone number.
+                </p>
               </div>
               <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20">
                 {user?.role}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
               <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
                 <span className="text-[10px] font-mono text-muted-foreground uppercase">Employee ID</span>
                 <p className="text-sm font-mono font-bold text-foreground">{user?.employeeId || "G3D-EMP-001"}</p>
-              </div>
-              <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
-                <span className="text-[10px] font-mono text-muted-foreground uppercase">Full Name</span>
-                <p className="text-sm font-bold text-foreground truncate">{user?.fullName || "Meghana Kumari"}</p>
               </div>
               <div className="p-3.5 rounded-2xl border border-border bg-muted/20">
                 <span className="text-[10px] font-mono text-muted-foreground uppercase">Department</span>
@@ -159,6 +219,82 @@ export default function SettingsPage() {
                 <p className="text-sm font-semibold text-foreground truncate">{user?.designation || "Operations"}</p>
               </div>
             </div>
+
+            {profileSuccess && (
+              <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Your profile details were updated. Your login email has also been updated.</span>
+              </div>
+            )}
+
+            {profileError && (
+              <div className="p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-xs flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{profileError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleProfileSave} className="space-y-4 pt-1">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">First Name *</label>
+                  <input
+                    type="text"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">Last Name</label>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">Email *</label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <input
+                      type="email"
+                      required
+                      value={profileEmail}
+                      onChange={(e) => setProfileEmail(e.target.value)}
+                      className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    Changing your email updates the email required for login.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-semibold text-foreground">Phone Number *</label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <input
+                      type="tel"
+                      required
+                      value={profilePhone}
+                      onChange={(e) => setProfilePhone(e.target.value)}
+                      placeholder="+91 98450 12345"
+                      className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={profileLoading}
+                className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover shadow-sm transition-all disabled:opacity-50"
+              >
+                {profileLoading ? "Saving..." : "Save Profile Info"}
+              </button>
+            </form>
           </div>
 
           {/* Theme Preference Section */}

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/client";
+import { AuthService } from "@/features/auth/auth.service";
 import { Employee, CreateEmployeeInput, UpdateEmployeeInput } from "./employee.types";
 
 // Initial seed employees for local state / hydrated demo mode
@@ -339,6 +340,37 @@ export class EmployeeService {
    * Get single employee by ID or employeeId
    */
   public static async getEmployeeById(id: string): Promise<Employee | null> {
+    if (this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        const { data } = await supabase
+          .from("employees")
+          .select("*")
+          .or(`id.eq.${id},employee_id.eq.${id}`)
+          .maybeSingle();
+        if (data) {
+          return {
+            id: data.id,
+            userId: data.user_id,
+            employeeId: data.employee_id,
+            firstName: data.first_name,
+            lastName: data.last_name,
+            fullName: `${data.first_name} ${data.last_name}`.trim(),
+            email: data.email,
+            phone: data.phone || "",
+            department: data.department,
+            designation: data.designation,
+            joiningDate: data.joining_date,
+            employmentType: data.employment_type as Employee["employmentType"],
+            workMode: data.work_mode as Employee["workMode"],
+            isActive: data.is_active,
+            createdAt: data.created_at,
+            updatedAt: data.updated_at,
+          };
+        }
+      }
+    }
+
     const list = this.getStoredEmployees();
     return list.find((e) => e.id === id || e.employeeId === id) || null;
   }
@@ -360,7 +392,7 @@ export class EmployeeService {
       employeeId,
       firstName: input.firstName.trim(),
       lastName: input.lastName.trim(),
-      fullName: `${input.firstName.trim()} ${input.lastName.trim()}`,
+      fullName: [input.firstName.trim(), input.lastName.trim()].filter(Boolean).join(" "),
       email: input.email.trim().toLowerCase(),
       phone: input.phone.trim(),
       department: input.department,
@@ -391,51 +423,110 @@ export class EmployeeService {
     }
 
     const existing = employees[index];
-    const newFullName =
-      input.firstName || input.lastName
-        ? `${(input.firstName || existing.firstName).trim()} ${(input.lastName || existing.lastName).trim()}`
-        : existing.fullName;
+
+    const firstName =
+      input.firstName !== undefined ? input.firstName.trim() : existing.firstName;
+    const lastName =
+      input.lastName !== undefined ? input.lastName.trim() : existing.lastName;
+    if (!firstName || firstName.length < 2) {
+      throw new Error("First name must have at least 2 characters.");
+    }
+
+    const nextEmail =
+      input.email !== undefined ? input.email.trim().toLowerCase() : existing.email.toLowerCase();
+    if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
+      throw new Error("Please enter a valid email address.");
+    }
+
+    const duplicateEmployee = employees.find(
+      (e) =>
+        e.id !== existing.id &&
+        e.employeeId !== existing.employeeId &&
+        e.email.toLowerCase() === nextEmail
+    );
+    if (duplicateEmployee) {
+      throw new Error(`An employee with email "${nextEmail}" already exists.`);
+    }
+
+    const nextPhone = input.phone !== undefined ? input.phone.trim() : existing.phone;
+    if (!nextPhone) {
+      throw new Error("Phone number is required.");
+    }
+
+    const nextDepartment = input.department ?? existing.department;
+    const nextDesignation =
+      input.designation !== undefined ? input.designation.trim() : existing.designation;
+    if (!nextDesignation) {
+      throw new Error("Designation is required.");
+    }
+
+    const newFullName = [firstName, lastName].filter(Boolean).join(" ");
 
     const updated: Employee = {
       ...existing,
       ...input,
+      firstName,
+      lastName,
       fullName: newFullName,
+      email: nextEmail,
+      phone: nextPhone,
+      department: nextDepartment,
+      designation: nextDesignation,
       updatedAt: new Date().toISOString(),
     };
+
+    // Sync login/auth credentials first so email uniqueness errors abort before saving
+    AuthService.syncEmployeeAuth({
+      employeeId: updated.employeeId,
+      oldEmail: existing.email,
+      email: updated.email,
+      fullName: updated.fullName,
+      department: updated.department,
+      designation: updated.designation,
+      isActive: updated.isActive,
+    });
+
+    if (this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("employees")
+          .update({
+            first_name: updated.firstName,
+            last_name: updated.lastName,
+            email: updated.email,
+            phone: updated.phone,
+            department: updated.department,
+            designation: updated.designation,
+            employment_type: updated.employmentType,
+            work_mode: updated.workMode,
+            is_active: updated.isActive,
+          })
+          .eq("employee_id", updated.employeeId);
+        if (error) {
+          console.warn("Supabase employee update note:", error.message);
+        }
+      }
+    }
 
     employees[index] = updated;
     this.saveStoredEmployees(employees);
 
-    // Propagate name change everywhere: active session, demo users, attendance records, tasks, leaves
+    // Propagate updates across onboarding docs, attendance records, tasks, and leaves
     if (typeof window !== "undefined") {
       try {
-        // 1. Update active session user if matching
-        const sessionRaw = localStorage.getItem("g3d_active_user");
-        if (sessionRaw) {
-          const session = JSON.parse(sessionRaw);
-          if (session.employeeId === updated.employeeId || session.id === updated.id || session.email === updated.email) {
-            session.fullName = updated.fullName;
-            if (updated.department) session.department = updated.department;
-            if (updated.designation) session.designation = updated.designation;
-            localStorage.setItem("g3d_active_user", JSON.stringify(session));
+        // 1. Update onboarding documents email if present
+        const docsKey = `g3d_employee_docs_prod_${updated.employeeId}`;
+        const docsRaw = localStorage.getItem(docsKey);
+        if (docsRaw) {
+          const docs = JSON.parse(docsRaw);
+          if (docs.email !== updated.email) {
+            docs.email = updated.email;
+            localStorage.setItem(docsKey, JSON.stringify(docs));
           }
         }
 
-        // 2. Update registered demo users
-        const registeredRaw = localStorage.getItem("g3d_registered_users");
-        if (registeredRaw) {
-          const registered = JSON.parse(registeredRaw);
-          for (const key of Object.keys(registered)) {
-            if (registered[key].employeeId === updated.employeeId || registered[key].email === updated.email) {
-              registered[key].fullName = updated.fullName;
-              if (updated.department) registered[key].department = updated.department;
-              if (updated.designation) registered[key].designation = updated.designation;
-            }
-          }
-          localStorage.setItem("g3d_registered_users", JSON.stringify(registered));
-        }
-
-        // 3. Update attendance records employeeName
+        // 2. Update attendance records employeeName
         const attendanceRaw = localStorage.getItem("g3d_attendance_records");
         if (attendanceRaw) {
           const attendanceList = JSON.parse(attendanceRaw);
@@ -452,7 +543,7 @@ export class EmployeeService {
           }
         }
 
-        // 4. Update task assignments
+        // 3. Update task assignments
         const tasksRaw = localStorage.getItem("g3d_tasks_v1");
         if (tasksRaw) {
           const tasksList = JSON.parse(tasksRaw);
@@ -468,7 +559,7 @@ export class EmployeeService {
           }
         }
 
-        // 5. Update leave requests
+        // 4. Update leave requests
         const leavesRaw = localStorage.getItem("g3d_leave_requests");
         if (leavesRaw) {
           const leavesList = JSON.parse(leavesRaw);
@@ -490,6 +581,91 @@ export class EmployeeService {
     }
 
     return updated;
+  }
+
+  /**
+   * Update own contact/personal info (available to both Employees and Admin/HR).
+   * Updates the employee profile, syncs login email, and updates active session.
+   */
+  public static async updateOwnProfile(params: {
+    employeeId: string;
+    userId?: string;
+    currentEmail?: string;
+    firstName: string;
+    lastName: string;
+    email: string;
+    phone: string;
+  }): Promise<Employee> {
+    const firstName = params.firstName.trim();
+    const lastName = params.lastName.trim();
+    const email = params.email.trim().toLowerCase();
+    const phone = params.phone.trim();
+
+    if (!firstName || firstName.length < 2) {
+      throw new Error("First name must have at least 2 characters.");
+    }
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new Error("Please enter a valid email address.");
+    }
+    if (!phone) {
+      throw new Error("Phone number is required.");
+    }
+
+    const fullName = [firstName, lastName].filter(Boolean).join(" ");
+
+    if (this.isSupabaseConfigured() && params.userId) {
+      await AuthService.updateSupabaseEmailAndProfile({
+        userId: params.userId,
+        email,
+        fullName,
+      });
+    }
+
+    const employees = this.getStoredEmployees();
+    const target = employees.find(
+      (e) =>
+        e.employeeId === params.employeeId ||
+        (params.currentEmail && e.email.toLowerCase() === params.currentEmail.toLowerCase())
+    );
+
+    if (target) {
+      return this.updateEmployee(target.id, {
+        firstName,
+        lastName,
+        email,
+        phone,
+      });
+    }
+
+    // Fallback if employee record doesn't exist locally yet
+    const syncedProfile = AuthService.syncEmployeeAuth({
+      employeeId: params.employeeId,
+      oldEmail: params.currentEmail,
+      email,
+      fullName,
+    });
+
+    const newEmployee: Employee = {
+      id: syncedProfile.id,
+      userId: params.userId || syncedProfile.id,
+      employeeId: params.employeeId,
+      firstName,
+      lastName,
+      fullName,
+      email,
+      phone,
+      department: syncedProfile.department,
+      designation: syncedProfile.designation,
+      joiningDate: new Date().toISOString().split("T")[0],
+      employmentType: "Full-Time",
+      workMode: "Office",
+      isActive: syncedProfile.isActive,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    employees.unshift(newEmployee);
+    this.saveStoredEmployees(employees);
+    return newEmployee;
   }
 
   /**

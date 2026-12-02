@@ -13,7 +13,7 @@ import { EditEmployeeDialog } from "@/components/employees/EditEmployeeDialog";
 import { EmployeeProfileModal } from "@/components/employees/EmployeeProfileModal";
 
 export default function EmployeesPage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === "ADMIN / HR";
 
   const [employees, setEmployees] = React.useState<Employee[]>([]);
@@ -56,6 +56,9 @@ export default function EmployeesPage() {
     setEmployees((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
     if (selectedEmployee?.id === updated.id) {
       setSelectedEmployee(updated);
+    }
+    if (user?.employeeId && updated.employeeId === user.employeeId) {
+      refreshUser();
     }
   };
 

@@ -30,9 +30,10 @@ import { EmployeeDocumentsService } from "@/features/employees/employee-document
 import { Employee, EmployeeOnboardingDocuments } from "@/features/employees/employee.types";
 import { EmployeeDocumentOnboardingModal } from "@/components/employees/EmployeeDocumentOnboardingModal";
 import { EditEmployeeDialog } from "@/components/employees/EditEmployeeDialog";
+import { EditOwnProfileDialog } from "@/components/employees/EditOwnProfileDialog";
 
 export default function ProfilePage() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === "ADMIN / HR";
 
   const [employee, setEmployee] = React.useState<Employee | null>(null);
@@ -40,6 +41,8 @@ export default function ProfilePage() {
   const [loading, setLoading] = React.useState(true);
   const [showDocModal, setShowDocModal] = React.useState(false);
   const [showEditModal, setShowEditModal] = React.useState(false);
+  const [showEditOwnModal, setShowEditOwnModal] = React.useState(false);
+  const [profileSavedNotice, setProfileSavedNotice] = React.useState(false);
 
   const loadProfileData = React.useCallback(async () => {
     if (!user) return;
@@ -89,7 +92,17 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {user && (
+            <button
+              onClick={() => setShowEditOwnModal(true)}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-card border border-border text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-sm"
+            >
+              <Edit2 className="h-3.5 w-3.5 text-primary" />
+              <span>Edit My Info</span>
+            </button>
+          )}
+
           {isAdmin && employee && (
             <button
               onClick={() => setShowEditModal(true)}
@@ -111,6 +124,13 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {profileSavedNotice && (
+        <div className="p-3.5 rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center gap-2.5 text-xs">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Profile information updated successfully. Your login email has also been synced.</span>
+        </div>
+      )}
 
       {/* Document Submission Status Alert */}
       {!hasDocs ? (
@@ -174,7 +194,7 @@ export default function ProfilePage() {
           <div className="space-y-3 text-xs">
             <div className="flex items-center gap-3 text-muted-foreground">
               <Mail className="h-4 w-4 text-primary shrink-0" />
-              <span className="truncate">{user?.email}</span>
+              <span className="truncate">{employee?.email || user?.email}</span>
             </div>
             <div className="flex items-center gap-3 text-muted-foreground">
               <Phone className="h-4 w-4 text-primary shrink-0" />
@@ -182,7 +202,7 @@ export default function ProfilePage() {
             </div>
             <div className="flex items-center gap-3 text-muted-foreground">
               <Building2 className="h-4 w-4 text-primary shrink-0" />
-              <span>{user?.department}</span>
+              <span>{employee?.department || user?.department}</span>
             </div>
             <div className="flex items-center gap-3 text-muted-foreground">
               <Briefcase className="h-4 w-4 text-primary shrink-0" />
@@ -392,6 +412,21 @@ export default function ProfilePage() {
         />
       )}
 
+      {/* Edit Own Contact / Personal Info Dialog (Available to All Users) */}
+      <EditOwnProfileDialog
+        isOpen={showEditOwnModal}
+        user={user}
+        employee={employee}
+        onClose={() => setShowEditOwnModal(false)}
+        onProfileUpdated={(updated) => {
+          setEmployee(updated);
+          refreshUser();
+          setProfileSavedNotice(true);
+          setTimeout(() => setProfileSavedNotice(false), 4000);
+          loadProfileData();
+        }}
+      />
+
       {/* HR Edit Employee Dialog */}
       {employee && (
         <EditEmployeeDialog
@@ -400,6 +435,9 @@ export default function ProfilePage() {
           onClose={() => setShowEditModal(false)}
           onEmployeeUpdated={(updated) => {
             setEmployee(updated);
+            refreshUser();
+            setProfileSavedNotice(true);
+            setTimeout(() => setProfileSavedNotice(false), 4000);
             loadProfileData();
           }}
         />

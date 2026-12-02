@@ -162,7 +162,7 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                   <p className="font-semibold text-foreground">{createdEmployee.fullName}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] font-mono text-muted-foreground uppercase">Corporate Email</span>
+                  <span className="text-[10px] font-mono text-muted-foreground uppercase">Email</span>
                   <p className="font-semibold text-foreground">{createdEmployee.email}</p>
                 </div>
                 <div>
@@ -172,7 +172,7 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
               </div>
 
               <div className="p-2.5 rounded-xl bg-card border border-border text-[11px] text-muted-foreground">
-                📌 <strong>Next Step for Employee:</strong> The employee can now sign in directly at the Sign In page using their corporate email and default password <span className="font-mono text-primary font-bold">Galactic@3D</span>. As soon as they log in, they will be prompted to upload their mandatory NOC, Aadhar, PAN, and Bank details.
+                📌 <strong>Next Step for Employee:</strong> The employee can now sign in directly at the Sign In page using their email and default password <span className="font-mono text-primary font-bold">Galactic@3D</span>. As soon as they log in, they will be prompted to upload their mandatory NOC, Aadhar, PAN, and Bank details.
               </div>
             </div>
 

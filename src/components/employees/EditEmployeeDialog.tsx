@@ -22,6 +22,7 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
       setFormData({
         firstName: employee.firstName,
         lastName: employee.lastName,
+        email: employee.email,
         phone: employee.phone,
         department: employee.department,
         designation: employee.designation,
@@ -87,7 +88,7 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-foreground">First Name</label>
+              <label className="text-xs font-semibold text-foreground">First Name *</label>
               <input
                 type="text"
                 required
@@ -100,7 +101,6 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
               <label className="text-xs font-semibold text-foreground">Last Name</label>
               <input
                 type="text"
-                required
                 value={formData.lastName || ""}
                 onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -108,15 +108,30 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
             </div>
           </div>
 
-          <div className="space-y-1">
-            <label className="text-xs font-semibold text-foreground">Phone Number</label>
-            <input
-              type="tel"
-              required
-              value={formData.phone || ""}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">Email *</label>
+              <input
+                type="email"
+                required
+                value={formData.email || ""}
+                onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+              <p className="text-[10px] text-muted-foreground">
+                Updating email also changes the employee&apos;s login email.
+              </p>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-foreground">Phone Number *</label>
+              <input
+                type="tel"
+                required
+                value={formData.phone || ""}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+              />
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

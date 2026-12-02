@@ -35,7 +35,7 @@ export default function LoginPage() {
     setError("");
 
     if (!email || !password) {
-      setError("Please provide both corporate email and password.");
+      setError("Please provide both email and password.");
       return;
     }
 

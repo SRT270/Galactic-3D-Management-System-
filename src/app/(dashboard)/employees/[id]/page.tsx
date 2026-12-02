@@ -3,21 +3,23 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Mail, Phone, Calendar, Briefcase, Building2, User, ShieldCheck, CreditCard, Landmark, FileText, FileBadge } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Calendar, Briefcase, Building2, User, ShieldCheck, CreditCard, Landmark, FileText, FileBadge, Edit2 } from "lucide-react";
 import { EmployeeService } from "@/features/employees/employee.service";
 import { Employee } from "@/features/employees/employee.types";
 import { useAuth } from "@/features/auth/auth-context";
 import { EmployeeDocumentsService } from "@/features/employees/employee-documents.service";
+import { EditEmployeeDialog } from "@/components/employees/EditEmployeeDialog";
 
 export default function EmployeeDetailPage() {
   const params = useParams();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const isAdmin = user?.role === "ADMIN / HR";
 
   const [employee, setEmployee] = React.useState<Employee | null>(null);
   const [documents, setDocuments] = React.useState<any>(null);
   const [loading, setLoading] = React.useState(true);
+  const [showEditModal, setShowEditModal] = React.useState(false);
 
   React.useEffect(() => {
     async function load() {
@@ -73,8 +75,8 @@ export default function EmployeeDetailPage() {
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-border pb-6">
           <div className="flex items-center gap-4">
             <div className="w-16 h-16 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center text-xl font-bold font-mono">
-              {employee.firstName[0]}
-              {employee.lastName[0]}
+              {employee.firstName?.[0] || employee.fullName?.[0] || "E"}
+              {employee.lastName?.[0] || ""}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -88,15 +90,26 @@ export default function EmployeeDetailPage() {
             </div>
           </div>
 
-          <span
-            className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded border ${
-              employee.isActive
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                : "bg-red-500/10 text-red-500 border-red-500/20"
-            }`}
-          >
-            {employee.isActive ? "ACTIVE EMPLOYEE" : "DEACTIVATED"}
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded border ${
+                employee.isActive
+                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                  : "bg-red-500/10 text-red-500 border-red-500/20"
+              }`}
+            >
+              {employee.isActive ? "ACTIVE EMPLOYEE" : "DEACTIVATED"}
+            </span>
+            {isAdmin && (
+              <button
+                onClick={() => setShowEditModal(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-hover transition-colors"
+              >
+                <Edit2 className="h-3.5 w-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Detailed Grid */}
@@ -218,6 +231,20 @@ export default function EmployeeDetailPage() {
           </div>
         </div>
       </div>
+
+      {isAdmin && (
+        <EditEmployeeDialog
+          isOpen={showEditModal}
+          employee={employee}
+          onClose={() => setShowEditModal(false)}
+          onEmployeeUpdated={(updated) => {
+            setEmployee(updated);
+            if (user?.employeeId && updated.employeeId === user.employeeId) {
+              refreshUser();
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

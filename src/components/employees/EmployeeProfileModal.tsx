@@ -135,7 +135,7 @@ export function EmployeeProfileModal({
           <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-1">
             <span className="text-[10px] uppercase font-mono text-muted-foreground flex items-center gap-1.5">
               <Mail className="h-3 w-3 text-primary" />
-              Corporate Email
+              Email
             </span>
             <p className="font-semibold text-foreground truncate">{employee.email}</p>
           </div>

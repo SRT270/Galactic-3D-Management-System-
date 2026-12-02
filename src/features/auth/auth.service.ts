@@ -1,7 +1,7 @@
 import { createClient } from "@/lib/supabase/client";
 import { UserProfile, UserRole } from "./auth.types";
 
-export const DEMO_USERS: Record<string, UserProfile & { passwordHash: string }> = {
+const INITIAL_DEMO_USERS: Record<string, UserProfile & { passwordHash: string }> = {
   "admin@galactic-3d.com": {
     id: "00000000-0000-0000-0000-000000000001",
     employeeId: "G3D-EMP-001",
@@ -124,15 +124,37 @@ export const DEMO_USERS: Record<string, UserProfile & { passwordHash: string }> 
   },
 };
 
+export const DEMO_USERS: Record<string, UserProfile & { passwordHash: string }> = Object.fromEntries(
+  Object.entries(INITIAL_DEMO_USERS).map(([email, user]) => [email, { ...user }])
+);
+
 export class AuthService {
   private static STORAGE_KEY = "g3d_active_user";
   private static REGISTERED_USERS_KEY = "g3d_registered_users";
+  private static AUTH_ACCOUNTS_KEY = "g3d_auth_accounts_v1";
 
   static isSupabaseConfigured(): boolean {
     return !!(
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     );
+  }
+
+  private static resolveRole(params: {
+    role?: string;
+    email?: string;
+    employeeId?: string;
+    department?: string;
+  }): UserRole {
+    const rawRole = String(params.role || "").toUpperCase();
+    const isAdmin =
+      rawRole === "ADMIN" ||
+      rawRole === "ADMIN / HR" ||
+      rawRole === "HR" ||
+      params.employeeId === "G3D-EMP-001" ||
+      params.email?.toLowerCase() === "admin@galactic-3d.com" ||
+      params.department === "Administration & HR";
+    return isAdmin ? "ADMIN / HR" : "EMPLOYEE";
   }
 
   static async signIn(email: string, password: string): Promise<UserProfile> {
@@ -160,24 +182,24 @@ export class AuthService {
             .eq("id", data.user.id)
             .single();
 
-          const rawRole = String(profile?.role || "").toUpperCase();
-          const isAdminRole =
-            rawRole === "ADMIN" ||
-            rawRole === "ADMIN / HR" ||
-            rawRole === "HR" ||
-            trimmedEmail === "admin@galactic-3d.com" ||
-            profile?.employees?.[0]?.department === "Administration & HR";
+          const employeeRecord = profile?.employees?.[0];
+          const resolvedRole = this.resolveRole({
+            role: profile?.role,
+            email: data.user.email || trimmedEmail,
+            employeeId: employeeRecord?.employee_id,
+            department: employeeRecord?.department,
+          });
 
           const userProfile: UserProfile = {
             id: data.user.id,
-            employeeId: profile?.employees?.[0]?.employee_id || "G3D-EMP-001",
+            employeeId: employeeRecord?.employee_id || "G3D-EMP-001",
             email: data.user.email || trimmedEmail,
             fullName: profile?.full_name || "Galactic 3D User",
-            role: (isAdminRole ? "ADMIN / HR" : "EMPLOYEE") as UserRole,
-            department: profile?.employees?.[0]?.department || (isAdminRole ? "Administration & HR" : "Engineering"),
-            designation: profile?.employees?.[0]?.designation || (isAdminRole ? "Head of HR & Additive Operations" : "Specialist"),
+            role: resolvedRole,
+            department: employeeRecord?.department || (resolvedRole === "ADMIN / HR" ? "Administration & HR" : "Engineering"),
+            designation: employeeRecord?.designation || (resolvedRole === "ADMIN / HR" ? "Head of HR & Additive Operations" : "Specialist"),
             themePreference: profile?.theme_preference || "system",
-            isActive: true,
+            isActive: employeeRecord?.is_active !== false,
           };
 
           this.saveLocalSession(userProfile);
@@ -187,7 +209,9 @@ export class AuthService {
     }
 
     // 2. Demo Mode Authentication (Section 14 requirement)
-    let demoUser = DEMO_USERS[trimmedEmail];
+    let demoUser =
+      DEMO_USERS[trimmedEmail] ||
+      Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
 
     // Fallback: Check if employee was registered in localStorage employee registry
     if (!demoUser && typeof window !== "undefined") {
@@ -197,19 +221,29 @@ export class AuthService {
           const list = JSON.parse(storedRegistry);
           const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
           if (found) {
-            demoUser = {
-              id: found.id || `user-${Date.now()}`,
-              employeeId: found.employeeId,
+            const existingByEmpId = Object.values(DEMO_USERS).find(
+              (u) => u.employeeId === found.employeeId
+            );
+            const resolvedRole = this.resolveRole({
+              role: found.role || existingByEmpId?.role,
               email: found.email,
+              employeeId: found.employeeId,
+              department: found.department,
+            });
+            demoUser = {
+              id: existingByEmpId?.id || found.id || `user-${Date.now()}`,
+              employeeId: found.employeeId,
+              email: found.email.trim().toLowerCase(),
               fullName: found.fullName,
-              role: (found.role || "EMPLOYEE") as UserRole,
+              role: resolvedRole,
               department: found.department,
               designation: found.designation,
-              themePreference: "system",
+              themePreference: existingByEmpId?.themePreference || "system",
               isActive: found.isActive !== false,
-              passwordHash: "Galactic@3D",
+              passwordHash: existingByEmpId?.passwordHash || "Galactic@3D",
             };
-            DEMO_USERS[trimmedEmail] = demoUser;
+            DEMO_USERS[demoUser.email] = demoUser;
+            this.persistRegisteredUsers();
           }
         }
       } catch {}
@@ -252,11 +286,12 @@ export class AuthService {
     }
 
     // Demo Mode validation
-    if (!DEMO_USERS[trimmedEmail]) {
-      // Don't leak user existence in production, but validate email format
-      if (!trimmedEmail.includes("@galactic-3d.com")) {
-        throw new Error("Please enter an authorized @galactic-3d.com email address.");
-      }
+    this.loadRegisteredUsers();
+    const exists =
+      DEMO_USERS[trimmedEmail] ||
+      Object.values(DEMO_USERS).some((u) => u.email.toLowerCase() === trimmedEmail);
+    if (!exists && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      throw new Error("Please enter a valid email address.");
     }
   }
 
@@ -271,6 +306,22 @@ export class AuthService {
         return;
       }
     }
+
+    // Demo Mode: persist updated password on active user's auth record
+    this.loadRegisteredUsers();
+    const session = this.getActiveSession();
+    if (session) {
+      const key =
+        Object.keys(DEMO_USERS).find(
+          (k) =>
+            k.toLowerCase() === session.email.toLowerCase() ||
+            DEMO_USERS[k].employeeId === session.employeeId
+        ) || session.email.toLowerCase();
+      if (DEMO_USERS[key]) {
+        DEMO_USERS[key].passwordHash = newPassword;
+        this.persistRegisteredUsers();
+      }
+    }
   }
 
   static registerEmployee(params: {
@@ -281,11 +332,15 @@ export class AuthService {
     designation: string;
     role?: UserRole;
   }): UserProfile {
+    this.loadRegisteredUsers();
     const email = params.email.trim().toLowerCase();
     const DEFAULT_PASSWORD = "Galactic@3D";
 
     // Check if already registered
-    if (DEMO_USERS[email]) {
+    if (
+      DEMO_USERS[email] ||
+      Object.values(DEMO_USERS).some((u) => u.email.toLowerCase() === email)
+    ) {
       throw new Error(`An account with email "${email}" already exists.`);
     }
 
@@ -294,7 +349,12 @@ export class AuthService {
       employeeId: params.employeeId,
       email,
       fullName: params.fullName,
-      role: (params.role || "EMPLOYEE") as UserRole,
+      role: this.resolveRole({
+        role: params.role,
+        email,
+        employeeId: params.employeeId,
+        department: params.department,
+      }),
       department: params.department,
       designation: params.designation,
       themePreference: "system" as const,
@@ -312,49 +372,242 @@ export class AuthService {
     return profile;
   }
 
-  // Load registered users from localStorage on initialization
+  /**
+   * Sync auth credentials and session when an employee's email or details change.
+   * Ensures the changed email becomes the active login email and retires the old email.
+   */
+  static syncEmployeeAuth(params: {
+    employeeId: string;
+    oldEmail?: string;
+    email: string;
+    fullName: string;
+    department?: string;
+    designation?: string;
+    isActive?: boolean;
+    role?: UserRole;
+  }): UserProfile {
+    this.loadRegisteredUsers();
+
+    const normalizedNewEmail = params.email.trim().toLowerCase();
+    const normalizedOldEmail = params.oldEmail?.trim().toLowerCase();
+
+    // Ensure no other employee owns the new email
+    for (const [key, account] of Object.entries(DEMO_USERS)) {
+      if (
+        (key.toLowerCase() === normalizedNewEmail ||
+          account.email.toLowerCase() === normalizedNewEmail) &&
+        account.employeeId !== params.employeeId
+      ) {
+        throw new Error(`An account with email "${params.email.trim()}" already exists.`);
+      }
+    }
+
+    // Locate existing account by employeeId or oldEmail
+    let existingAccount: (UserProfile & { passwordHash: string }) | undefined;
+    for (const [key, account] of Object.entries(DEMO_USERS)) {
+      if (
+        account.employeeId === params.employeeId ||
+        (normalizedOldEmail &&
+          (key.toLowerCase() === normalizedOldEmail ||
+            account.email.toLowerCase() === normalizedOldEmail))
+      ) {
+        if (!existingAccount) {
+          existingAccount = { ...account };
+        }
+        delete DEMO_USERS[key];
+      }
+    }
+
+    const updatedAccount: UserProfile & { passwordHash: string } = {
+      id: existingAccount?.id || (crypto.randomUUID ? crypto.randomUUID() : `user-${Date.now()}`),
+      employeeId: params.employeeId,
+      email: normalizedNewEmail,
+      fullName: params.fullName,
+      role: this.resolveRole({
+        role: params.role || existingAccount?.role,
+        email: normalizedNewEmail,
+        employeeId: params.employeeId,
+        department: params.department ?? existingAccount?.department,
+      }),
+      department: params.department ?? existingAccount?.department ?? "Engineering",
+      designation: params.designation ?? existingAccount?.designation ?? "Specialist",
+      avatarUrl: existingAccount?.avatarUrl,
+      themePreference: existingAccount?.themePreference || "system",
+      isActive: params.isActive ?? existingAccount?.isActive ?? true,
+      passwordHash: existingAccount?.passwordHash || "Galactic@3D",
+    };
+
+    DEMO_USERS[normalizedNewEmail] = updatedAccount;
+    this.persistRegisteredUsers();
+
+    // Update active session if the currently logged-in user matches
+    if (typeof window !== "undefined") {
+      try {
+        const sessionRaw = localStorage.getItem(this.STORAGE_KEY);
+        if (sessionRaw) {
+          const session = JSON.parse(sessionRaw);
+          if (
+            session.employeeId === params.employeeId ||
+            (normalizedOldEmail && session.email?.toLowerCase() === normalizedOldEmail)
+          ) {
+            const updatedSession: UserProfile = {
+              ...session,
+              email: updatedAccount.email,
+              fullName: updatedAccount.fullName,
+              department: updatedAccount.department,
+              designation: updatedAccount.designation,
+              role: updatedAccount.role,
+              isActive: updatedAccount.isActive,
+            };
+            this.saveLocalSession(updatedSession);
+          }
+        }
+      } catch {}
+    }
+
+    const { passwordHash, ...profile } = updatedAccount;
+    return profile;
+  }
+
+  static async updateSupabaseEmailAndProfile(params: {
+    userId: string;
+    email: string;
+    fullName: string;
+  }): Promise<void> {
+    if (!this.isSupabaseConfigured()) return;
+    const supabase = createClient();
+    if (!supabase) return;
+
+    const normalizedEmail = params.email.trim().toLowerCase();
+    const { data: userData } = await supabase.auth.getUser();
+    if (userData?.user && userData.user.email?.toLowerCase() !== normalizedEmail) {
+      const { error: authError } = await supabase.auth.updateUser({
+        email: normalizedEmail,
+      });
+      if (authError) {
+        throw new Error(authError.message);
+      }
+    }
+
+    const { error: profileError } = await supabase
+      .from("profiles")
+      .update({
+        email: normalizedEmail,
+        full_name: params.fullName,
+      })
+      .eq("id", params.userId);
+
+    if (profileError) {
+      throw new Error(profileError.message);
+    }
+  }
+
+  // Load registered & updated users from localStorage on initialization
   static loadRegisteredUsers(): void {
     if (typeof window === "undefined") return;
     try {
+      const accountsRaw = localStorage.getItem(this.AUTH_ACCOUNTS_KEY);
+      if (accountsRaw) {
+        const accounts = JSON.parse(accountsRaw) as Record<
+          string,
+          UserProfile & { passwordHash: string }
+        >;
+        for (const key of Object.keys(DEMO_USERS)) {
+          delete DEMO_USERS[key];
+        }
+        for (const [email, user] of Object.entries(accounts)) {
+          const normalizedKey = email.trim().toLowerCase();
+          DEMO_USERS[normalizedKey] = {
+            ...user,
+            email: (user.email || normalizedKey).trim().toLowerCase(),
+            role: this.resolveRole({
+              role: user.role,
+              email: user.email || normalizedKey,
+              employeeId: user.employeeId,
+              department: user.department,
+            }),
+          };
+        }
+
+        // Merge any extra legacy entries in g3d_registered_users whose employeeId isn't present yet
+        const legacyRaw = localStorage.getItem(this.REGISTERED_USERS_KEY);
+        if (legacyRaw) {
+          const legacyUsers = JSON.parse(legacyRaw) as Record<
+            string,
+            UserProfile & { passwordHash: string }
+          >;
+          const existingEmpIds = new Set(Object.values(DEMO_USERS).map((u) => u.employeeId));
+          for (const [email, user] of Object.entries(legacyUsers)) {
+            if (!existingEmpIds.has(user.employeeId) && !DEMO_USERS[email.toLowerCase()]) {
+              DEMO_USERS[email.toLowerCase()] = {
+                ...user,
+                email: (user.email || email).trim().toLowerCase(),
+              };
+            }
+          }
+        }
+        return;
+      }
+
+      // First-time load / migration from INITIAL_DEMO_USERS + g3d_registered_users
+      for (const key of Object.keys(DEMO_USERS)) {
+        delete DEMO_USERS[key];
+      }
+      for (const [email, user] of Object.entries(INITIAL_DEMO_USERS)) {
+        DEMO_USERS[email] = { ...user };
+      }
+
       const stored = localStorage.getItem(this.REGISTERED_USERS_KEY);
       if (stored) {
         const users = JSON.parse(stored);
-        // Ensure admin@galactic-3d.com cannot be overwritten or downgraded to EMPLOYEE
+        // Ensure admin@galactic-3d.com cannot be downgraded on legacy migration
         delete users["admin@galactic-3d.com"];
-        Object.assign(DEMO_USERS, users);
+        for (const [email, user] of Object.entries<any>(users)) {
+          DEMO_USERS[email.toLowerCase()] = { ...user, email: (user.email || email).toLowerCase() };
+        }
+      }
+
+      // Reconcile with any email/name updates already in employee registry
+      const empRegistryRaw = localStorage.getItem("g3d_employees_registry_v2");
+      if (empRegistryRaw) {
+        const empList = JSON.parse(empRegistryRaw) as any[];
+        for (const emp of empList) {
+          if (!emp?.employeeId || !emp?.email) continue;
+          const empEmail = String(emp.email).trim().toLowerCase();
+          const matchEntry = Object.entries(DEMO_USERS).find(
+            ([, u]) => u.employeeId === emp.employeeId
+          );
+          if (matchEntry) {
+            const [oldKey, oldAccount] = matchEntry;
+            if (oldKey.toLowerCase() !== empEmail) {
+              delete DEMO_USERS[oldKey];
+            }
+            DEMO_USERS[empEmail] = {
+              ...oldAccount,
+              email: empEmail,
+              fullName: emp.fullName || oldAccount.fullName,
+              department: emp.department || oldAccount.department,
+              designation: emp.designation || oldAccount.designation,
+              isActive: emp.isActive !== false,
+              role: this.resolveRole({
+                role: oldAccount.role,
+                email: empEmail,
+                employeeId: emp.employeeId,
+                department: emp.department || oldAccount.department,
+              }),
+            };
+          }
+        }
       }
     } catch {}
-    // Guarantee admin@galactic-3d.com is always preserved with ADMIN / HR role
-    DEMO_USERS["admin@galactic-3d.com"] = {
-      id: "00000000-0000-0000-0000-000000000001",
-      employeeId: "G3D-EMP-001",
-      email: "admin@galactic-3d.com",
-      fullName: "Meghana Kumari",
-      role: "ADMIN / HR",
-      department: "Administration & HR",
-      designation: "Head of HR & Operations",
-      themePreference: "dark",
-      isActive: true,
-      passwordHash: "Galactic3D@2026",
-    };
   }
 
   private static persistRegisteredUsers(): void {
     if (typeof window === "undefined") return;
     try {
-      // Save only non-initial users (ones that aren't already hardcoded)
-      const initialEmails = [
-        "admin@galactic-3d.com",
-        "preethi@galactic-3d.com",
-        "vskiran@galactic-3d.com",
-        "akshay@galactic-3d.com",
-        "sehrish.mushtaq@galactic-3d.com",
-        "sohana@galactic-3d.com",
-        "rachana@galactic-3d.com",
-        "punith.s@galactic-3d.com",
-        "krish.v@galactic-3d.com",
-        "sneha.rokaya@galactic-3d.com",
-      ];
+      localStorage.setItem(this.AUTH_ACCOUNTS_KEY, JSON.stringify(DEMO_USERS));
+
+      const initialEmails = Object.keys(INITIAL_DEMO_USERS);
       const registered: Record<string, any> = {};
       for (const [email, user] of Object.entries(DEMO_USERS)) {
         if (!initialEmails.includes(email)) {
@@ -372,13 +625,24 @@ export class AuthService {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        // Guarantee HR accounts maintain ADMIN / HR role across storage reloads
-        if (
-          parsed.email === "admin@galactic-3d.com" ||
-          parsed.department === "Administration & HR" ||
-          parsed.role === "ADMIN"
-        ) {
-          parsed.role = "ADMIN / HR";
+        // Reconcile session with latest DEMO_USERS record for this employeeId
+        const synced = Object.values(DEMO_USERS).find(
+          (u) => u.employeeId === parsed.employeeId
+        );
+        if (synced) {
+          parsed.email = synced.email;
+          parsed.fullName = synced.fullName;
+          parsed.department = synced.department;
+          parsed.designation = synced.designation;
+          parsed.role = synced.role;
+          parsed.themePreference = synced.themePreference || parsed.themePreference;
+        } else {
+          parsed.role = this.resolveRole({
+            role: parsed.role,
+            email: parsed.email,
+            employeeId: parsed.employeeId,
+            department: parsed.department,
+          });
         }
         return parsed;
       }

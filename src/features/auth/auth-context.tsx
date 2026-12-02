@@ -9,6 +9,7 @@ interface AuthContextType extends AuthState {
   logout: () => Promise<void>;
   switchUser: (email: string) => void;
   updateUserTheme: (theme: "light" | "dark" | "system") => void;
+  refreshUser: () => void;
 }
 
 const AuthContext = React.createContext<AuthContextType | undefined>(undefined);
@@ -47,7 +48,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchUser = (email: string) => {
-    const target = DEMO_USERS[email];
+    AuthService.loadRegisteredUsers();
+    const target = DEMO_USERS[email.trim().toLowerCase()];
     if (target) {
       const { passwordHash, ...profile } = target;
       AuthService.saveLocalSession(profile);
@@ -63,6 +65,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const refreshUser = React.useCallback(() => {
+    const saved = AuthService.getActiveSession();
+    setUser(saved);
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -74,6 +81,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         logout,
         switchUser,
         updateUserTheme,
+        refreshUser,
       }}
     >
       {children}
