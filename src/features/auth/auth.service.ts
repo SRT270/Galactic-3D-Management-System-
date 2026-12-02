@@ -272,8 +272,17 @@ export class AuthService {
     this.clearLocalSession();
   }
 
-  static async resetPassword(email: string): Promise<void> {
+  static async resetPassword(email: string): Promise<{
+    sent: boolean;
+    provider?: string;
+    reason?: string;
+    demoResetUrl?: string;
+  }> {
     const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      throw new Error("Please enter a valid email address.");
+    }
+
     if (this.isSupabaseConfigured()) {
       const supabase = createClient();
       if (supabase) {
@@ -281,18 +290,123 @@ export class AuthService {
           redirectTo: `${window.location.origin}/reset-password`,
         });
         if (error) throw new Error(error.message);
-        return;
+        return { sent: true, provider: "supabase" };
       }
     }
 
-    // Demo Mode validation
+    // Demo Mode validation against live accounts and employee registry
     this.loadRegisteredUsers();
-    const exists =
+    let account =
       DEMO_USERS[trimmedEmail] ||
-      Object.values(DEMO_USERS).some((u) => u.email.toLowerCase() === trimmedEmail);
-    if (!exists && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      throw new Error("Please enter a valid email address.");
+      Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
+
+    if (!account && typeof window !== "undefined") {
+      try {
+        const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
+        if (storedRegistry) {
+          const list = JSON.parse(storedRegistry);
+          const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
+          if (found) {
+            account = {
+              id: found.id || `user-${Date.now()}`,
+              employeeId: found.employeeId,
+              email: found.email.trim().toLowerCase(),
+              fullName: found.fullName,
+              role: this.resolveRole({
+                role: found.role,
+                email: found.email,
+                employeeId: found.employeeId,
+                department: found.department,
+              }),
+              department: found.department,
+              designation: found.designation,
+              themePreference: "system",
+              isActive: found.isActive !== false,
+              passwordHash: "Galactic@3D",
+            };
+          }
+        }
+      } catch {}
     }
+
+    if (!account) {
+      throw new Error("No employee account found with this email address.");
+    }
+    if (!account.isActive) {
+      throw new Error("This employee account has been deactivated. Contact HR Administration.");
+    }
+
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const response = await fetch("/api/auth/forgot-password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: trimmedEmail, origin }),
+    });
+
+    const data = await response.json();
+    if (!response.ok || !data?.ok) {
+      throw new Error(data?.error || "Failed to send password reset link.");
+    }
+
+    return {
+      sent: Boolean(data.sent),
+      provider: data.provider,
+      reason: data.reason,
+      demoResetUrl: data.demoResetUrl,
+    };
+  }
+
+  static async resetPasswordWithEmailToken(
+    email: string,
+    newPassword: string
+  ): Promise<void> {
+    const trimmedEmail = email.trim().toLowerCase();
+    this.loadRegisteredUsers();
+
+    const key = Object.keys(DEMO_USERS).find(
+      (k) =>
+        k.toLowerCase() === trimmedEmail ||
+        DEMO_USERS[k].email.toLowerCase() === trimmedEmail
+    );
+
+    if (key && DEMO_USERS[key]) {
+      DEMO_USERS[key].passwordHash = newPassword;
+      this.persistRegisteredUsers();
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
+        if (storedRegistry) {
+          const list = JSON.parse(storedRegistry);
+          const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
+          if (found) {
+            DEMO_USERS[trimmedEmail] = {
+              id: found.id || `user-${Date.now()}`,
+              employeeId: found.employeeId,
+              email: trimmedEmail,
+              fullName: found.fullName,
+              role: this.resolveRole({
+                role: found.role,
+                email: trimmedEmail,
+                employeeId: found.employeeId,
+                department: found.department,
+              }),
+              department: found.department,
+              designation: found.designation,
+              themePreference: "system",
+              isActive: found.isActive !== false,
+              passwordHash: newPassword,
+            };
+            this.persistRegisteredUsers();
+            return;
+          }
+        }
+      } catch {}
+    }
+
+    throw new Error("No employee account found for this reset link.");
   }
 
   static async updatePassword(newPassword: string): Promise<void> {
@@ -310,17 +424,18 @@ export class AuthService {
     // Demo Mode: persist updated password on active user's auth record
     this.loadRegisteredUsers();
     const session = this.getActiveSession();
-    if (session) {
-      const key =
-        Object.keys(DEMO_USERS).find(
-          (k) =>
-            k.toLowerCase() === session.email.toLowerCase() ||
-            DEMO_USERS[k].employeeId === session.employeeId
-        ) || session.email.toLowerCase();
-      if (DEMO_USERS[key]) {
-        DEMO_USERS[key].passwordHash = newPassword;
-        this.persistRegisteredUsers();
-      }
+    if (!session) {
+      throw new Error("No active session. Please use a valid password reset link.");
+    }
+    const key =
+      Object.keys(DEMO_USERS).find(
+        (k) =>
+          k.toLowerCase() === session.email.toLowerCase() ||
+          DEMO_USERS[k].employeeId === session.employeeId
+      ) || session.email.toLowerCase();
+    if (DEMO_USERS[key]) {
+      DEMO_USERS[key].passwordHash = newPassword;
+      this.persistRegisteredUsers();
     }
   }
 

@@ -36,13 +36,18 @@ export async function updateSession(request: NextRequest) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const isAuthRoute =
+    const isPublicAuthRoute =
       request.nextUrl.pathname.startsWith("/login") ||
       request.nextUrl.pathname.startsWith("/forgot-password") ||
-      request.nextUrl.pathname.startsWith("/reset-password");
+      request.nextUrl.pathname.startsWith("/reset-password") ||
+      request.nextUrl.pathname.startsWith("/api/auth/");
+
+    const isLoginOrForgotRoute =
+      request.nextUrl.pathname.startsWith("/login") ||
+      request.nextUrl.pathname.startsWith("/forgot-password");
 
     // Redirect unauthenticated users trying to access dashboard pages
-    if (!user && !isAuthRoute && request.nextUrl.pathname !== "/") {
+    if (!user && !isPublicAuthRoute && request.nextUrl.pathname !== "/") {
       // Check if demo session cookie exists
       const demoUser = request.cookies.get("g3d_demo_session");
       if (!demoUser) {
@@ -52,8 +57,8 @@ export async function updateSession(request: NextRequest) {
       }
     }
 
-    // Redirect authenticated users away from login page
-    if (user && isAuthRoute) {
+    // Redirect authenticated users away from login/forgot-password (keep /reset-password accessible for recovery)
+    if (user && isLoginOrForgotRoute) {
       const url = request.nextUrl.clone();
       url.pathname = "/dashboard";
       return NextResponse.redirect(url);

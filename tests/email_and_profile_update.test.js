@@ -199,4 +199,59 @@ test("Email label replacement & self/HR profile editing with login email sync", 
     const loggedIn = await AuthService.signIn("kiran.tech@galactic-3d.com", "Galactic@3D");
     assert.strictEqual(loggedIn.employeeId, "G3D-EMP-003");
   });
+
+  await t.test("Password reset tokens are signed, single-use, and reset password updates login credentials", async () => {
+    setupBrowserEnv();
+    const cache = new Map();
+    const { createResetToken, verifyResetToken, consumeResetToken } = loadTsModule(
+      "src/lib/password-reset.ts",
+      cache
+    );
+    const { sendPasswordResetEmail } = loadTsModule("src/lib/email-delivery.ts", cache);
+    const { AuthService } = loadTsModule("src/features/auth/auth.service.ts", cache);
+
+    const { token } = createResetToken("preethi@galactic-3d.com");
+    const verified = verifyResetToken(token);
+    assert.strictEqual(verified.valid, true);
+    assert.strictEqual(verified.email, "preethi@galactic-3d.com");
+
+    // Tampered token rejected
+    const tampered = verifyResetToken(token + "x");
+    assert.strictEqual(tampered.valid, false);
+
+    // Consuming succeeds once, then fails on replay
+    const consumed1 = consumeResetToken(token);
+    assert.strictEqual(consumed1.valid, true);
+    const consumed2 = consumeResetToken(token);
+    assert.strictEqual(consumed2.valid, false);
+
+    // Without provider keys, sendPasswordResetEmail honestly reports EMAIL_NOT_CONFIGURED
+    const prevResend = process.env.RESEND_API_KEY;
+    const prevBrevo = process.env.BREVO_API_KEY;
+    const prevWebhook = process.env.EMAIL_WEBHOOK_URL;
+    delete process.env.RESEND_API_KEY;
+    delete process.env.BREVO_API_KEY;
+    delete process.env.EMAIL_WEBHOOK_URL;
+    try {
+      const emailStatus = await sendPasswordResetEmail({
+        to: "preethi@galactic-3d.com",
+        resetUrl: `http://localhost:3000/reset-password?token=${token}`,
+      });
+      assert.strictEqual(emailStatus.delivered, false);
+      assert.strictEqual(emailStatus.reason, "EMAIL_NOT_CONFIGURED");
+    } finally {
+      if (prevResend) process.env.RESEND_API_KEY = prevResend;
+      if (prevBrevo) process.env.BREVO_API_KEY = prevBrevo;
+      if (prevWebhook) process.env.EMAIL_WEBHOOK_URL = prevWebhook;
+    }
+
+    // Resetting password via token while logged out updates login password
+    await AuthService.resetPasswordWithEmailToken("preethi@galactic-3d.com", "NewSecure@2026");
+    await assert.rejects(
+      () => AuthService.signIn("preethi@galactic-3d.com", "Galactic@3D"),
+      /Invalid corporate credentials/
+    );
+    const signedIn = await AuthService.signIn("preethi@galactic-3d.com", "NewSecure@2026");
+    assert.strictEqual(signedIn.employeeId, "G3D-EMP-002");
+  });
 });
