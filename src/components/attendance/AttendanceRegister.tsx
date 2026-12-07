@@ -937,7 +937,6 @@ export function AttendanceRegister({
               <textarea
                 value={rejectionReason}
                 onChange={(e) => setRejectionReason(e.target.value)}
-                placeholder="e.g. Discrepancy with access log, unapproved early exit, inaccurate morning punch..."
                 rows={3}
                 className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-destructive/40"
               />

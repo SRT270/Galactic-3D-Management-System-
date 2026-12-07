@@ -530,7 +530,6 @@ export default function TasksPage() {
                   required
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g. EOS M290 Recoater Blade Inspection"
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -541,7 +540,6 @@ export default function TasksPage() {
                   rows={3}
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Detailed specifications and quality checkpoints..."
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
                 />
               </div>
@@ -579,7 +577,6 @@ export default function TasksPage() {
                     required
                     value={assigneeName}
                     onChange={(e) => setAssigneeName(e.target.value)}
-                    placeholder="e.g. Preethi"
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>
@@ -589,7 +586,6 @@ export default function TasksPage() {
                     type="text"
                     value={members}
                     onChange={(e) => setMembers(e.target.value)}
-                    placeholder="e.g. V S Kiran, Rachana"
                     className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                 </div>

@@ -148,7 +148,6 @@ export function EditOwnProfileDialog({
               required
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="+91 98450 12345"
               className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>

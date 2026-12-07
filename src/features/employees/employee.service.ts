@@ -675,4 +675,42 @@ export class EmployeeService {
   public static async toggleEmployeeStatus(id: string, isActive: boolean): Promise<Employee> {
     return this.updateEmployee(id, { isActive });
   }
+
+  /**
+   * Permanently delete an employee record (HR / Admin only).
+   */
+  public static async deleteEmployee(id: string): Promise<Employee> {
+    const employees = this.getStoredEmployees();
+    const index = employees.findIndex((e) => e.id === id || e.employeeId === id);
+
+    if (index === -1) {
+      throw new Error("Employee record not found.");
+    }
+
+    const [removed] = employees.splice(index, 1);
+    this.saveStoredEmployees(employees);
+
+    AuthService.removeEmployeeAuth(removed.employeeId, removed.email);
+
+    if (this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        const { error } = await supabase
+          .from("employees")
+          .delete()
+          .eq("employee_id", removed.employeeId);
+        if (error) {
+          console.warn("Supabase employee delete note:", error.message);
+        }
+      }
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.removeItem(`g3d_employee_docs_prod_${removed.employeeId}`);
+      } catch {}
+    }
+
+    return removed;
+  }
 }

@@ -210,6 +210,18 @@ export class LeaveService {
   }
 
   /**
+   * Permanently remove a leave record (HR / Admin only)
+   */
+  public static async removeLeaveRecord(id: string, userRole?: string): Promise<void> {
+    if (userRole !== "ADMIN / HR") {
+      throw new Error("Access Denied: Only HR / Admin can permanently remove leave records.");
+    }
+    const list = this.getStored();
+    const filtered = list.filter((r) => r.id !== id);
+    this.saveStored(filtered);
+  }
+
+  /**
    * HR Reviews Leave Request (Approve or Reject).
    * Automatically notifies the employee of the judgment!
    */

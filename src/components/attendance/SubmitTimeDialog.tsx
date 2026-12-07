@@ -372,7 +372,6 @@ export function SubmitTimeDialog({
               rows={2}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. EOS M290 titanium parameters test, AS9100 quality documentation..."
               className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
             />
           </div>

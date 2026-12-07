@@ -254,4 +254,34 @@ test("Email label replacement & self/HR profile editing with login email sync", 
     const signedIn = await AuthService.signIn("preethi@galactic-3d.com", "NewSecure@2026");
     assert.strictEqual(signedIn.employeeId, "G3D-EMP-002");
   });
+
+  await t.test("No placeholder attributes remain in src/ and deleting an employee removes record & login access", async () => {
+    const files = walkSrcFiles(path.join(process.cwd(), "src"));
+    for (const file of files) {
+      const content = fs.readFileSync(file, "utf8");
+      assert.strictEqual(
+        /\bplaceholder=/.test(content),
+        false,
+        `Unexpected placeholder attribute found in ${file}`
+      );
+    }
+
+    setupBrowserEnv();
+    const cache = new Map();
+    const { AuthService } = loadTsModule("src/features/auth/auth.service.ts", cache);
+    const { EmployeeService } = loadTsModule("src/features/employees/employee.service.ts", cache);
+
+    const before = await EmployeeService.getEmployeeById("G3D-EMP-004");
+    assert.ok(before);
+
+    await EmployeeService.deleteEmployee("G3D-EMP-004");
+
+    const after = await EmployeeService.getEmployeeById("G3D-EMP-004");
+    assert.strictEqual(after, null);
+
+    await assert.rejects(
+      () => AuthService.signIn("akshay@galactic-3d.com", "Galactic@3D"),
+      /Invalid corporate credentials/
+    );
+  });
 });

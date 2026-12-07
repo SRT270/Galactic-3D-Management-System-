@@ -191,7 +191,6 @@ export function CreateAttendanceDialog({
               type="text"
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="e.g. EOS M290 titanium chamber calibration"
               className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
             />
           </div>

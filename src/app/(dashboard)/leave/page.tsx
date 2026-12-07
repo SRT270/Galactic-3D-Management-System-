@@ -208,6 +208,12 @@ export default function LeavePage() {
     setRequests((prev) => prev.map((r) => (r.id === id ? updated : r)));
   };
 
+  const handleRemoveRecord = async (id: string) => {
+    if (!isAdmin) return;
+    await LeaveService.removeLeaveRecord(id, user?.role);
+    setRequests((prev) => prev.filter((r) => r.id !== id));
+  };
+
   // Helper to determine if current user owns the leave request
   const isOwner = React.useCallback(
     (req: LeaveRequest) => {
@@ -225,6 +231,43 @@ export default function LeavePage() {
   const myLeaves = React.useMemo(() => {
     return requests.filter(isOwner);
   }, [requests, isOwner]);
+
+  // Live leave balances derived from approved leaves
+  const leaveBalances = React.useMemo(() => {
+    const sumApprovedDays = (type: LeaveType) =>
+      myLeaves
+        .filter((r) => r.leaveType === type && r.status === "APPROVED")
+        .reduce((sum, r) => sum + (Number(r.daysCount) || 0), 0);
+
+    const casualTotal = 12;
+    const sickTotal = 12;
+    const annualTotal = 15;
+
+    const casualUsed = sumApprovedDays("Casual");
+    const sickUsed = sumApprovedDays("Sick");
+    const annualUsed = sumApprovedDays("Annual");
+
+    return {
+      casual: {
+        total: casualTotal,
+        used: casualUsed,
+        available: Math.max(0, casualTotal - casualUsed),
+        pct: Math.min(100, Math.round((casualUsed / casualTotal) * 100)),
+      },
+      sick: {
+        total: sickTotal,
+        used: sickUsed,
+        available: Math.max(0, sickTotal - sickUsed),
+        pct: Math.min(100, Math.round((sickUsed / sickTotal) * 100)),
+      },
+      annual: {
+        total: annualTotal,
+        used: annualUsed,
+        available: Math.max(0, annualTotal - annualUsed),
+        pct: Math.min(100, Math.round((annualUsed / annualTotal) * 100)),
+      },
+    };
+  }, [myLeaves]);
 
   // Filter requests based on tab and status
   // Rescinded leaves must only appear to the employee themselves, and all employees to HR/admin
@@ -269,11 +312,18 @@ export default function LeavePage() {
             Casual Leave
           </span>
           <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-bold font-mono text-foreground">10 Available</span>
-            <span className="text-xs text-muted-foreground">2 used of 12</span>
+            <span className="text-2xl font-bold font-mono text-foreground">
+              {leaveBalances.casual.available} Available
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {leaveBalances.casual.used} used of {leaveBalances.casual.total}
+            </span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="bg-primary h-1.5 rounded-full" style={{ width: "16%" }}></div>
+            <div
+              className="bg-primary h-1.5 rounded-full transition-all"
+              style={{ width: `${leaveBalances.casual.pct}%` }}
+            ></div>
           </div>
         </div>
 
@@ -282,11 +332,18 @@ export default function LeavePage() {
             Sick Leave
           </span>
           <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-bold font-mono text-foreground">11 Available</span>
-            <span className="text-xs text-muted-foreground">1 used of 12</span>
+            <span className="text-2xl font-bold font-mono text-foreground">
+              {leaveBalances.sick.available} Available
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {leaveBalances.sick.used} used of {leaveBalances.sick.total}
+            </span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: "8%" }}></div>
+            <div
+              className="bg-emerald-500 h-1.5 rounded-full transition-all"
+              style={{ width: `${leaveBalances.sick.pct}%` }}
+            ></div>
           </div>
         </div>
 
@@ -295,11 +352,18 @@ export default function LeavePage() {
             Annual / Earned
           </span>
           <div className="flex items-baseline justify-between">
-            <span className="text-2xl font-bold font-mono text-foreground">13 Available</span>
-            <span className="text-xs text-muted-foreground">2 used of 15</span>
+            <span className="text-2xl font-bold font-mono text-foreground">
+              {leaveBalances.annual.available} Available
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {leaveBalances.annual.used} used of {leaveBalances.annual.total}
+            </span>
           </div>
           <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
-            <div className="bg-blue-500 h-1.5 rounded-full" style={{ width: "13%" }}></div>
+            <div
+              className="bg-blue-500 h-1.5 rounded-full transition-all"
+              style={{ width: `${leaveBalances.annual.pct}%` }}
+            ></div>
           </div>
         </div>
       </div>
@@ -554,9 +618,21 @@ export default function LeavePage() {
                           )}
 
                           {!isPending && (
-                            <span className="text-[10px] text-muted-foreground italic">
-                              {req.reviewedBy ? `Reviewed by ${req.reviewedBy}` : "Completed"}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[10px] text-muted-foreground italic">
+                                {req.reviewedBy ? `Reviewed by ${req.reviewedBy}` : "Completed"}
+                              </span>
+                              {isAdmin && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveRecord(req.id)}
+                                  className="p-1.5 rounded-lg border border-border hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                                  title="Remove Leave Record (HR/Admin)"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
                       </td>
@@ -657,7 +733,6 @@ export default function LeavePage() {
                   required
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
-                  placeholder="State the purpose of absence and any project delegate..."
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
                 />
               </div>
@@ -764,7 +839,6 @@ export default function LeavePage() {
                   required
                   value={editReason}
                   onChange={(e) => setEditReason(e.target.value)}
-                  placeholder="Update reason or delegate instructions..."
                   className="w-full px-3 py-2 rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40 resize-none"
                 />
               </div>

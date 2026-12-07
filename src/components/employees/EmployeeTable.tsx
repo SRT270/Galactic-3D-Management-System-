@@ -2,21 +2,25 @@
 
 import * as React from "react";
 import { Employee } from "@/features/employees/employee.types";
-import { Eye, Edit, MoreVertical, ShieldCheck, Mail, Phone } from "lucide-react";
+import { Eye, Edit, Trash2, MoreVertical, ShieldCheck, Mail, Phone } from "lucide-react";
 
 interface EmployeeTableProps {
   employees: Employee[];
   canManage: boolean;
+  currentUserEmployeeId?: string;
   onView: (emp: Employee) => void;
   onEdit: (emp: Employee) => void;
+  onDelete?: (emp: Employee) => void;
   onToggleStatus: (emp: Employee) => void;
 }
 
 export function EmployeeTable({
   employees,
   canManage,
+  currentUserEmployeeId,
   onView,
   onEdit,
+  onDelete,
   onToggleStatus,
 }: EmployeeTableProps) {
   if (employees.length === 0) {
@@ -117,13 +121,24 @@ export function EmployeeTable({
                     </button>
 
                     {canManage && (
-                      <button
-                        onClick={() => onEdit(emp)}
-                        className="p-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
-                        title="Edit Employee (HR Only)"
-                      >
-                        <Edit className="h-3.5 w-3.5" />
-                      </button>
+                      <>
+                        <button
+                          onClick={() => onEdit(emp)}
+                          className="p-1.5 rounded-lg border border-border hover:bg-muted text-muted-foreground hover:text-primary transition-colors"
+                          title="Edit Employee (HR Only)"
+                        >
+                          <Edit className="h-3.5 w-3.5" />
+                        </button>
+                        {onDelete && emp.employeeId !== currentUserEmployeeId && (
+                          <button
+                            onClick={() => onDelete(emp)}
+                            className="p-1.5 rounded-lg border border-border hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-colors"
+                            title="Delete Employee (HR Only)"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </>
                     )}
                   </div>
                 </td>

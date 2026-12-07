@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowLeft, Mail, Phone, Calendar, Briefcase, Building2, User, ShieldCheck, CreditCard, Landmark, FileText, FileBadge, Edit2 } from "lucide-react";
+import { ArrowLeft, Mail, Phone, Calendar, Briefcase, Building2, User, ShieldCheck, CreditCard, Landmark, FileText, FileBadge, Edit2, Trash2 } from "lucide-react";
 import { EmployeeService } from "@/features/employees/employee.service";
 import { Employee } from "@/features/employees/employee.types";
 import { useAuth } from "@/features/auth/auth-context";
@@ -107,6 +107,21 @@ export default function EmployeeDetailPage() {
               >
                 <Edit2 className="h-3.5 w-3.5" />
                 <span>Edit</span>
+              </button>
+            )}
+            {isAdmin && employee.employeeId !== user?.employeeId && (
+              <button
+                onClick={async () => {
+                  if (!confirm(`Permanently delete ${employee.fullName} (${employee.employeeId})?`)) {
+                    return;
+                  }
+                  await EmployeeService.deleteEmployee(employee.id);
+                  router.push("/employees");
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-destructive text-white text-xs font-semibold hover:bg-destructive/90 transition-colors"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Delete</span>
               </button>
             )}
           </div>

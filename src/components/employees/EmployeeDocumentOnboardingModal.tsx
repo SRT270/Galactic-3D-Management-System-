@@ -239,7 +239,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={previousOrganization}
                   onChange={(e) => setPreviousOrganization(e.target.value)}
-                  placeholder="e.g. ISRO / HAL / University"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -251,7 +250,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={clearanceRefNumber}
                   onChange={(e) => setClearanceRefNumber(e.target.value)}
-                  placeholder="e.g. NOC-2026-9812"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -326,7 +324,6 @@ export function EmployeeDocumentOnboardingModal({
                   maxLength={14}
                   value={aadharNumber}
                   onChange={(e) => setAadharNumber(e.target.value)}
-                  placeholder="e.g. 1234 5678 9012"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -338,7 +335,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={nameOnAadhar}
                   onChange={(e) => setNameOnAadhar(e.target.value)}
-                  placeholder="Full Name"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -402,7 +398,6 @@ export function EmployeeDocumentOnboardingModal({
                   maxLength={10}
                   value={panNumber}
                   onChange={(e) => setPanNumber(e.target.value.toUpperCase())}
-                  placeholder="e.g. ABCDE1234F"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground font-mono uppercase focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -476,7 +471,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
-                  placeholder="e.g. HDFC Bank / State Bank of India"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -488,7 +482,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={accountHolderName}
                   onChange={(e) => setAccountHolderName(e.target.value)}
-                  placeholder="Full Name as per Passbook"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -500,7 +493,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={accountNumber}
                   onChange={(e) => setAccountNumber(e.target.value)}
-                  placeholder="••••••••••••"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -512,7 +504,6 @@ export function EmployeeDocumentOnboardingModal({
                   required
                   value={confirmAccountNumber}
                   onChange={(e) => setConfirmAccountNumber(e.target.value)}
-                  placeholder="Re-enter Account Number"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground font-mono focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -525,7 +516,6 @@ export function EmployeeDocumentOnboardingModal({
                   maxLength={11}
                   value={ifscCode}
                   onChange={(e) => setIfscCode(e.target.value.toUpperCase())}
-                  placeholder="e.g. HDFC0001234"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground font-mono uppercase focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
@@ -536,7 +526,6 @@ export function EmployeeDocumentOnboardingModal({
                   type="text"
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
-                  placeholder="e.g. Indiranagar, Bangalore"
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>

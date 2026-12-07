@@ -584,6 +584,25 @@ export class AuthService {
     return profile;
   }
 
+  /**
+   * Remove an employee's auth credentials when their record is deleted by HR/Admin.
+   */
+  static removeEmployeeAuth(employeeId: string, email?: string): void {
+    this.loadRegisteredUsers();
+    const normalizedEmail = email?.trim().toLowerCase();
+    for (const [key, account] of Object.entries(DEMO_USERS)) {
+      if (
+        account.employeeId === employeeId ||
+        (normalizedEmail &&
+          (key.toLowerCase() === normalizedEmail ||
+            account.email.toLowerCase() === normalizedEmail))
+      ) {
+        delete DEMO_USERS[key];
+      }
+    }
+    this.persistRegisteredUsers();
+  }
+
   static async updateSupabaseEmailAndProfile(params: {
     userId: string;
     email: string;

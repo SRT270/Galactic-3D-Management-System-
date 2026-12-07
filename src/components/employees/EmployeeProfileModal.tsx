@@ -29,7 +29,9 @@ interface EmployeeProfileModalProps {
   employee: Employee | null;
   onClose: () => void;
   onEditClick?: () => void;
+  onDeleteClick?: () => void;
   canEdit?: boolean;
+  canDelete?: boolean;
 }
 
 export function EmployeeProfileModal({
@@ -37,7 +39,9 @@ export function EmployeeProfileModal({
   employee,
   onClose,
   onEditClick,
+  onDeleteClick,
   canEdit = false,
+  canDelete = false,
 }: EmployeeProfileModalProps) {
   const [documents, setDocuments] = React.useState<any>(null);
   const [previewDoc, setPreviewDoc] = React.useState<{ name: string; url: string; type: string } | null>(null);
@@ -125,6 +129,18 @@ export function EmployeeProfileModal({
                 className="px-3 py-1 text-xs font-semibold rounded-lg bg-primary text-white hover:bg-primary-hover transition-colors"
               >
                 Edit
+              </button>
+            )}
+
+            {canDelete && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onDeleteClick?.();
+                }}
+                className="px-3 py-1 text-xs font-semibold rounded-lg bg-destructive text-white hover:bg-destructive/90 transition-colors"
+              >
+                Delete
               </button>
             )}
           </div>
@@ -398,15 +414,15 @@ export function EmployeeProfileModal({
           <div className="grid grid-cols-3 gap-3 text-center">
             <div className="p-2.5 rounded-xl bg-card border border-border">
               <p className="text-[10px] uppercase font-mono text-muted-foreground">Office Attendance</p>
-              <p className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">94.2%</p>
+              <p className="text-base font-bold font-mono text-emerald-600 dark:text-emerald-400 mt-1">0%</p>
             </div>
             <div className="p-2.5 rounded-xl bg-card border border-border">
               <p className="text-[10px] uppercase font-mono text-muted-foreground">Leave Taken</p>
-              <p className="text-base font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">3 Days</p>
+              <p className="text-base font-bold font-mono text-amber-600 dark:text-amber-400 mt-1">0 Days</p>
             </div>
             <div className="p-2.5 rounded-xl bg-card border border-border">
               <p className="text-[10px] uppercase font-mono text-muted-foreground">Active Tasks</p>
-              <p className="text-base font-bold font-mono text-blue-600 dark:text-blue-400 mt-1">2 Pending</p>
+              <p className="text-base font-bold font-mono text-blue-600 dark:text-blue-400 mt-1">0 Pending</p>
             </div>
           </div>
         </div>

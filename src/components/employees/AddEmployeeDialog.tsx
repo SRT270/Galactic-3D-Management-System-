@@ -216,7 +216,6 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                     required
                     value={formData.firstName}
                     onChange={(e) => setFormData({ ...formData, firstName: e.target.value })}
-                    placeholder="e.g. Ramesh"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   {errors.firstName && <p className="text-[10px] text-destructive">{errors.firstName}</p>}
@@ -228,7 +227,6 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                     required
                     value={formData.lastName}
                     onChange={(e) => setFormData({ ...formData, lastName: e.target.value })}
-                    placeholder="e.g. Patel"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   {errors.lastName && <p className="text-[10px] text-destructive">{errors.lastName}</p>}
@@ -244,7 +242,6 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                     required
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="ramesh.patel@galactic-3d.com"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   {errors.email && <p className="text-[10px] text-destructive">{errors.email}</p>}
@@ -256,7 +253,6 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                     required
                     value={formData.phone}
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+91 98450 12345"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   {errors.phone && <p className="text-[10px] text-destructive">{errors.phone}</p>}
@@ -286,7 +282,6 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
                     required
                     value={formData.designation}
                     onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    placeholder="e.g. Lead Additive Engineer"
                     className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                   />
                   {errors.designation && <p className="text-[10px] text-destructive">{errors.designation}</p>}

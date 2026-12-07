@@ -3,7 +3,7 @@
 export const dynamic = "force-dynamic";
 
 import * as React from "react";
-import { Users, UserPlus, Search, Filter, ShieldCheck, Briefcase, Building2, CheckCircle2 } from "lucide-react";
+import { Users, UserPlus, Search, Filter, ShieldCheck, Briefcase, Building2, CheckCircle2, Trash2, AlertTriangle } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { Employee, DEPARTMENTS, DEPARTMENT_RESPONSIBILITIES } from "@/features/employees/employee.types";
 import { EmployeeService } from "@/features/employees/employee.service";
@@ -28,6 +28,8 @@ export default function EmployeesPage() {
   const [showEditModal, setShowEditModal] = React.useState(false);
   const [showViewModal, setShowViewModal] = React.useState(false);
   const [selectedEmployee, setSelectedEmployee] = React.useState<Employee | null>(null);
+  const [employeeToDelete, setEmployeeToDelete] = React.useState<Employee | null>(null);
+  const [deleting, setDeleting] = React.useState(false);
 
   const loadEmployees = async () => {
     setLoading(true);
@@ -66,6 +68,21 @@ export default function EmployeesPage() {
     if (!isAdmin) return;
     const updated = await EmployeeService.toggleEmployeeStatus(emp.id, !emp.isActive);
     handleEmployeeUpdated(updated);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!isAdmin || !employeeToDelete) return;
+    setDeleting(true);
+    try {
+      await EmployeeService.deleteEmployee(employeeToDelete.id);
+      setEmployees((prev) => prev.filter((e) => e.id !== employeeToDelete.id));
+      if (selectedEmployee?.id === employeeToDelete.id) {
+        setSelectedEmployee(null);
+      }
+      setEmployeeToDelete(null);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -115,7 +132,6 @@ export default function EmployeesPage() {
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name, ID, title..."
             className="w-full pl-9 pr-4 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
         </div>
@@ -221,6 +237,7 @@ export default function EmployeesPage() {
                 <EmployeeTable
                   employees={deptEmployees}
                   canManage={isAdmin}
+                  currentUserEmployeeId={user?.employeeId}
                   onView={(emp) => {
                     setSelectedEmployee(emp);
                     setShowViewModal(true);
@@ -229,6 +246,7 @@ export default function EmployeesPage() {
                     setSelectedEmployee(emp);
                     setShowEditModal(true);
                   }}
+                  onDelete={(emp) => setEmployeeToDelete(emp)}
                   onToggleStatus={handleToggleStatus}
                 />
               </div>
@@ -258,8 +276,56 @@ export default function EmployeesPage() {
         employee={selectedEmployee}
         onClose={() => setShowViewModal(false)}
         canEdit={isAdmin}
+        canDelete={isAdmin && selectedEmployee?.employeeId !== user?.employeeId}
         onEditClick={() => setShowEditModal(true)}
+        onDeleteClick={() => {
+          if (selectedEmployee) {
+            setEmployeeToDelete(selectedEmployee);
+          }
+        }}
       />
+
+      {/* Delete Employee Confirmation Dialog (HR Only) */}
+      {employeeToDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
+          <div className="w-full max-w-md rounded-3xl border border-border bg-card p-6 shadow-2xl space-y-5">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-destructive/10 text-destructive border border-destructive/20 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-foreground">Delete Employee</h3>
+                <p className="text-xs text-muted-foreground">
+                  Are you sure you want to permanently delete{" "}
+                  <strong className="text-foreground">{employeeToDelete.fullName}</strong> (
+                  <span className="font-mono">{employeeToDelete.employeeId}</span>)? This will also
+                  revoke their login access.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <button
+                type="button"
+                onClick={() => setEmployeeToDelete(null)}
+                disabled={deleting}
+                className="px-4 py-2 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDelete}
+                disabled={deleting}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-destructive text-white text-xs font-bold hover:bg-destructive/90 transition-colors disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{deleting ? "Deleting..." : "Delete Employee"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
