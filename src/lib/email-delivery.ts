@@ -1,6 +1,8 @@
+import nodemailer from "nodemailer";
+
 export interface SendResetEmailResult {
   delivered: boolean;
-  provider?: "resend" | "brevo" | "webhook";
+  provider?: "smtp" | "resend" | "brevo" | "webhook";
   reason?: "EMAIL_NOT_CONFIGURED" | "DELIVERY_FAILED";
   error?: string;
 }
@@ -50,8 +52,50 @@ export async function sendPasswordResetEmail(params: {
   resetUrl: string;
 }): Promise<SendResetEmailResult> {
   const { subject, text, html } = buildResetEmailContent(params.to, params.resetUrl);
+
+  // 1. Custom SMTP (e.g. Gmail SMTP, Microsoft 365, custom mail server)
+  const smtpHost = process.env.SMTP_HOST;
+  const smtpUser = process.env.SMTP_USER;
+  const smtpPass = (process.env.SMTP_PASSWORD || process.env.SMTP_PASS || "").replace(/\s+/g, "");
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const port = Number(process.env.SMTP_PORT || 465);
+      const secure = port === 465;
+      const smtpFrom =
+        process.env.EMAIL_FROM || `Galactic 3D HRMS <${smtpUser}>`;
+
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port,
+        secure,
+        auth: {
+          user: smtpUser,
+          pass: smtpPass,
+        },
+      });
+
+      await transporter.sendMail({
+        from: smtpFrom,
+        to: params.to,
+        subject,
+        text,
+        html,
+      });
+
+      return { delivered: true, provider: "smtp" };
+    } catch (err: any) {
+      return {
+        delivered: false,
+        provider: "smtp",
+        reason: "DELIVERY_FAILED",
+        error: err?.message || "Failed to send email via SMTP.",
+      };
+    }
+  }
+
   const from = process.env.EMAIL_FROM || "Galactic 3D HRMS <onboarding@resend.dev>";
 
+  // 2. Resend HTTP API
   const resendKey = process.env.RESEND_API_KEY;
   if (resendKey) {
     try {
@@ -91,6 +135,7 @@ export async function sendPasswordResetEmail(params: {
     }
   }
 
+  // 3. Brevo HTTP API
   const brevoKey = process.env.BREVO_API_KEY;
   if (brevoKey) {
     try {
@@ -130,6 +175,7 @@ export async function sendPasswordResetEmail(params: {
     }
   }
 
+  // 4. Generic Webhook
   const webhookUrl = process.env.EMAIL_WEBHOOK_URL;
   if (webhookUrl) {
     try {

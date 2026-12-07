@@ -23,7 +23,38 @@ export async function POST(request: NextRequest) {
       process.env.NEXT_PUBLIC_APP_URL ||
       request.nextUrl.origin;
 
-    // 1. If Supabase Auth is configured, use Supabase's resetPasswordForEmail
+    const hasSmtp = Boolean(
+      process.env.SMTP_HOST &&
+        process.env.SMTP_USER &&
+        (process.env.SMTP_PASSWORD || process.env.SMTP_PASS)
+    );
+
+    // 1. If custom SMTP is configured, send directly via SMTP using a 15-minute single-use token
+    if (hasSmtp) {
+      const { token, expiresAt } = createResetToken(email);
+      const resetUrl = `${requestOrigin}/reset-password?token=${encodeURIComponent(token)}`;
+      const emailResult = await sendPasswordResetEmail({ to: email, resetUrl });
+
+      if (emailResult.delivered) {
+        return Response.json({
+          ok: true,
+          sent: true,
+          provider: emailResult.provider,
+          expiresAt,
+        });
+      }
+
+      return Response.json(
+        {
+          ok: false,
+          sent: false,
+          error: emailResult.error || "SMTP server failed to send reset link.",
+        },
+        { status: 502 }
+      );
+    }
+
+    // 2. If Supabase Auth is configured (and no custom SMTP), use Supabase's resetPasswordForEmail
     const supabase = await createClient();
     if (supabase) {
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -42,7 +73,7 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // 2. Otherwise generate a 15-minute single-use signed reset token
+    // 3. Otherwise generate a 15-minute single-use signed reset token & try Resend / Brevo / Webhook
     const { token, expiresAt } = createResetToken(email);
     const resetUrl = `${requestOrigin}/reset-password?token=${encodeURIComponent(token)}`;
 

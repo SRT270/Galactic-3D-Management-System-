@@ -226,9 +226,15 @@ test("Email label replacement & self/HR profile editing with login email sync", 
     assert.strictEqual(consumed2.valid, false);
 
     // Without provider keys, sendPasswordResetEmail honestly reports EMAIL_NOT_CONFIGURED
+    const prevSmtpHost = process.env.SMTP_HOST;
+    const prevSmtpUser = process.env.SMTP_USER;
+    const prevSmtpPass = process.env.SMTP_PASSWORD;
     const prevResend = process.env.RESEND_API_KEY;
     const prevBrevo = process.env.BREVO_API_KEY;
     const prevWebhook = process.env.EMAIL_WEBHOOK_URL;
+    delete process.env.SMTP_HOST;
+    delete process.env.SMTP_USER;
+    delete process.env.SMTP_PASSWORD;
     delete process.env.RESEND_API_KEY;
     delete process.env.BREVO_API_KEY;
     delete process.env.EMAIL_WEBHOOK_URL;
@@ -240,6 +246,9 @@ test("Email label replacement & self/HR profile editing with login email sync", 
       assert.strictEqual(emailStatus.delivered, false);
       assert.strictEqual(emailStatus.reason, "EMAIL_NOT_CONFIGURED");
     } finally {
+      if (prevSmtpHost) process.env.SMTP_HOST = prevSmtpHost;
+      if (prevSmtpUser) process.env.SMTP_USER = prevSmtpUser;
+      if (prevSmtpPass) process.env.SMTP_PASSWORD = prevSmtpPass;
       if (prevResend) process.env.RESEND_API_KEY = prevResend;
       if (prevBrevo) process.env.BREVO_API_KEY = prevBrevo;
       if (prevWebhook) process.env.EMAIL_WEBHOOK_URL = prevWebhook;

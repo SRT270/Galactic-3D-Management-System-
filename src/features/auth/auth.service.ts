@@ -283,57 +283,48 @@ export class AuthService {
       throw new Error("Please enter a valid email address.");
     }
 
-    if (this.isSupabaseConfigured()) {
-      const supabase = createClient();
-      if (supabase) {
-        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-          redirectTo: `${window.location.origin}/reset-password`,
-        });
-        if (error) throw new Error(error.message);
-        return { sent: true, provider: "supabase" };
-      }
-    }
+    if (!this.isSupabaseConfigured()) {
+      // Demo Mode validation against live accounts and employee registry
+      this.loadRegisteredUsers();
+      let account =
+        DEMO_USERS[trimmedEmail] ||
+        Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
 
-    // Demo Mode validation against live accounts and employee registry
-    this.loadRegisteredUsers();
-    let account =
-      DEMO_USERS[trimmedEmail] ||
-      Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
-
-    if (!account && typeof window !== "undefined") {
-      try {
-        const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
-        if (storedRegistry) {
-          const list = JSON.parse(storedRegistry);
-          const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
-          if (found) {
-            account = {
-              id: found.id || `user-${Date.now()}`,
-              employeeId: found.employeeId,
-              email: found.email.trim().toLowerCase(),
-              fullName: found.fullName,
-              role: this.resolveRole({
-                role: found.role,
-                email: found.email,
+      if (!account && typeof window !== "undefined") {
+        try {
+          const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
+          if (storedRegistry) {
+            const list = JSON.parse(storedRegistry);
+            const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
+            if (found) {
+              account = {
+                id: found.id || `user-${Date.now()}`,
                 employeeId: found.employeeId,
+                email: found.email.trim().toLowerCase(),
+                fullName: found.fullName,
+                role: this.resolveRole({
+                  role: found.role,
+                  email: found.email,
+                  employeeId: found.employeeId,
+                  department: found.department,
+                }),
                 department: found.department,
-              }),
-              department: found.department,
-              designation: found.designation,
-              themePreference: "system",
-              isActive: found.isActive !== false,
-              passwordHash: "Galactic@3D",
-            };
+                designation: found.designation,
+                themePreference: "system",
+                isActive: found.isActive !== false,
+                passwordHash: "Galactic@3D",
+              };
+            }
           }
-        }
-      } catch {}
-    }
+        } catch {}
+      }
 
-    if (!account) {
-      throw new Error("No employee account found with this email address.");
-    }
-    if (!account.isActive) {
-      throw new Error("This employee account has been deactivated. Contact HR Administration.");
+      if (!account) {
+        throw new Error("No employee account found with this email address.");
+      }
+      if (!account.isActive) {
+        throw new Error("This employee account has been deactivated. Contact HR Administration.");
+      }
     }
 
     const origin = typeof window !== "undefined" ? window.location.origin : "";

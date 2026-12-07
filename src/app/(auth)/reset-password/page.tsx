@@ -98,13 +98,19 @@ function ResetPasswordForm() {
         const consumeRes = await fetch("/api/auth/reset-password", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ token }),
+          body: JSON.stringify({ token, newPassword: password }),
         });
         const consumeData = await consumeRes.json();
         if (!consumeRes.ok || !consumeData?.valid || !consumeData?.email) {
           throw new Error(consumeData?.error || "Reset link is invalid or expired.");
         }
-        await AuthService.resetPasswordWithEmailToken(consumeData.email, password);
+        if (consumeData.supabaseUpdated) {
+          try {
+            await AuthService.resetPasswordWithEmailToken(consumeData.email, password);
+          } catch {}
+        } else {
+          await AuthService.resetPasswordWithEmailToken(consumeData.email, password);
+        }
       } else {
         await AuthService.updatePassword(password);
       }
