@@ -339,6 +339,24 @@ export class AuthService {
       throw new Error(data?.error || "Failed to send password reset link.");
     }
 
+    if (data.useSupabaseClient && this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (supabase) {
+        const redirectTo =
+          data.redirectTo ||
+          (typeof window !== "undefined"
+            ? `${window.location.origin}/reset-password`
+            : "/reset-password");
+        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+          redirectTo,
+        });
+        if (error) {
+          throw new Error(error.message);
+        }
+        return { sent: true, provider: "supabase" };
+      }
+    }
+
     return {
       sent: Boolean(data.sent),
       provider: data.provider,

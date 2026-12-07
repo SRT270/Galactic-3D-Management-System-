@@ -54,22 +54,15 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 2. If Supabase Auth is configured (and no custom SMTP), use Supabase's resetPasswordForEmail
+    // 2. If Supabase Auth is configured (and no custom SMTP), delegate to browser client
+    // so PKCE code_verifier cookies are stored in the user's browser.
     const supabase = await createClient();
     if (supabase) {
-      const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${requestOrigin}/reset-password`,
-      });
-      if (error) {
-        return Response.json(
-          { ok: false, error: error.message },
-          { status: 400 }
-        );
-      }
       return Response.json({
         ok: true,
-        sent: true,
-        provider: "supabase",
+        sent: false,
+        useSupabaseClient: true,
+        redirectTo: `${requestOrigin}/reset-password`,
       });
     }
 

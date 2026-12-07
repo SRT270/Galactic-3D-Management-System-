@@ -13,29 +13,55 @@ function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token") || "";
   const code = searchParams.get("code") || "";
+  const urlError =
+    searchParams.get("error_description") || searchParams.get("error") || "";
 
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [showPassword, setShowPassword] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
-  const [verifyingToken, setVerifyingToken] = React.useState(Boolean(token || code));
+  const [verifyingToken, setVerifyingToken] = React.useState(true);
   const [tokenEmail, setTokenEmail] = React.useState<string | null>(null);
   const [tokenError, setTokenError] = React.useState("");
   const [success, setSuccess] = React.useState(false);
   const [error, setError] = React.useState("");
 
   React.useEffect(() => {
-    if (!token && !code) {
-      setVerifyingToken(false);
-      return;
+    let cancelled = false;
+    const supabase = createClient();
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    if (supabase) {
+      const { data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (cancelled) return;
+        if (event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && session?.user)) {
+          setTokenEmail(session?.user?.email || null);
+          setTokenError("");
+          setVerifyingToken(false);
+        }
+      });
+      subscription = data.subscription;
     }
 
-    let cancelled = false;
     async function verify() {
       setVerifyingToken(true);
       try {
+        // Check hash errors or query errors returned by Supabase Auth
+        const hashParams =
+          typeof window !== "undefined" && window.location.hash
+            ? new URLSearchParams(window.location.hash.replace(/^#/, ""))
+            : null;
+        const hashError =
+          hashParams?.get("error_description") || hashParams?.get("error") || "";
+        const combinedError = urlError || hashError;
+        if (combinedError) {
+          if (!cancelled) {
+            setTokenError(combinedError);
+          }
+          return;
+        }
+
         if (code) {
-          const supabase = createClient();
           if (supabase) {
             const { data, error: exchangeError } =
               await supabase.auth.exchangeCodeForSession(code);
@@ -52,15 +78,32 @@ function ResetPasswordForm() {
           return;
         }
 
-        const res = await fetch(
-          `/api/auth/reset-password?token=${encodeURIComponent(token)}`
-        );
-        const data = await res.json();
-        if (!cancelled) {
-          if (!res.ok || !data?.valid) {
-            setTokenError(data?.error || "Invalid or expired reset link.");
-          } else {
-            setTokenEmail(data.email);
+        if (token) {
+          const res = await fetch(
+            `/api/auth/reset-password?token=${encodeURIComponent(token)}`
+          );
+          const data = await res.json();
+          if (!cancelled) {
+            if (!res.ok || !data?.valid) {
+              setTokenError(data?.error || "Invalid or expired reset link.");
+            } else {
+              setTokenEmail(data.email);
+            }
+          }
+          return;
+        }
+
+        // Check existing Supabase recovery/auth session (e.g. implicit hash recovery)
+        if (supabase) {
+          const { data } = await supabase.auth.getSession();
+          if (!cancelled) {
+            if (data?.session?.user) {
+              setTokenEmail(data.session.user.email || null);
+            } else if (!hashParams?.get("access_token")) {
+              setTokenError(
+                "Invalid or expired password reset link. Please request a new one."
+              );
+            }
           }
         }
       } catch {
@@ -73,11 +116,13 @@ function ResetPasswordForm() {
         }
       }
     }
+
     verify();
     return () => {
       cancelled = true;
+      subscription?.unsubscribe();
     };
-  }, [token, code]);
+  }, [token, code, urlError]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
