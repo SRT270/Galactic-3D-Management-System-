@@ -272,156 +272,68 @@ export class AuthService {
     this.clearLocalSession();
   }
 
-  static async resetPassword(email: string): Promise<{
-    sent: boolean;
-    provider?: string;
-    reason?: string;
-    demoResetUrl?: string;
-  }> {
+  private static PRODUCTION_RESET_URL =
+    "https://galactic-3-d-management-system.vercel.app/reset-password";
+
+  static getPasswordResetRedirectUrl(): string {
+    if (typeof window !== "undefined") {
+      const origin = window.location.origin;
+      if (origin && !origin.includes("localhost") && !origin.includes("127.0.0.1")) {
+        return `${origin}/reset-password`;
+      }
+    }
+
+    const configuredAppUrl = process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "");
+    if (
+      configuredAppUrl &&
+      !configuredAppUrl.includes("localhost") &&
+      !configuredAppUrl.includes("127.0.0.1")
+    ) {
+      return `${configuredAppUrl}/reset-password`;
+    }
+
+    return this.PRODUCTION_RESET_URL;
+  }
+
+  static async resetPassword(email: string): Promise<void> {
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       throw new Error("Please enter a valid email address.");
     }
 
     if (!this.isSupabaseConfigured()) {
-      // Demo Mode validation against live accounts and employee registry
-      this.loadRegisteredUsers();
-      let account =
-        DEMO_USERS[trimmedEmail] ||
-        Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
-
-      if (!account && typeof window !== "undefined") {
-        try {
-          const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
-          if (storedRegistry) {
-            const list = JSON.parse(storedRegistry);
-            const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
-            if (found) {
-              account = {
-                id: found.id || `user-${Date.now()}`,
-                employeeId: found.employeeId,
-                email: found.email.trim().toLowerCase(),
-                fullName: found.fullName,
-                role: this.resolveRole({
-                  role: found.role,
-                  email: found.email,
-                  employeeId: found.employeeId,
-                  department: found.department,
-                }),
-                department: found.department,
-                designation: found.designation,
-                themePreference: "system",
-                isActive: found.isActive !== false,
-                passwordHash: "Galactic@3D",
-              };
-            }
-          }
-        } catch {}
-      }
-
-      if (!account) {
-        throw new Error("No employee account found with this email address.");
-      }
-      if (!account.isActive) {
-        throw new Error("This employee account has been deactivated. Contact HR Administration.");
-      }
+      throw new Error(
+        "Supabase Auth is not configured. Please check NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY."
+      );
     }
 
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const response = await fetch("/api/auth/forgot-password", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: trimmedEmail, origin }),
+    const supabase = createClient();
+    if (!supabase) {
+      throw new Error("Unable to initialize Supabase client.");
+    }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
+      redirectTo: this.getPasswordResetRedirectUrl(),
     });
 
-    const data = await response.json();
-    if (!response.ok || !data?.ok) {
-      throw new Error(data?.error || "Failed to send password reset link.");
+    if (error) {
+      throw new Error(error.message);
     }
-
-    if (data.useSupabaseClient && this.isSupabaseConfigured()) {
-      const supabase = createClient();
-      if (supabase) {
-        const redirectTo =
-          data.redirectTo ||
-          (typeof window !== "undefined"
-            ? `${window.location.origin}/reset-password`
-            : "/reset-password");
-        const { error } = await supabase.auth.resetPasswordForEmail(trimmedEmail, {
-          redirectTo,
-        });
-        if (error) {
-          throw new Error(error.message);
-        }
-        return { sent: true, provider: "supabase" };
-      }
-    }
-
-    return {
-      sent: Boolean(data.sent),
-      provider: data.provider,
-      reason: data.reason,
-      demoResetUrl: data.demoResetUrl,
-    };
-  }
-
-  static async resetPasswordWithEmailToken(
-    email: string,
-    newPassword: string
-  ): Promise<void> {
-    const trimmedEmail = email.trim().toLowerCase();
-    this.loadRegisteredUsers();
-
-    const key = Object.keys(DEMO_USERS).find(
-      (k) =>
-        k.toLowerCase() === trimmedEmail ||
-        DEMO_USERS[k].email.toLowerCase() === trimmedEmail
-    );
-
-    if (key && DEMO_USERS[key]) {
-      DEMO_USERS[key].passwordHash = newPassword;
-      this.persistRegisteredUsers();
-      return;
-    }
-
-    if (typeof window !== "undefined") {
-      try {
-        const storedRegistry = localStorage.getItem("g3d_employees_registry_v2");
-        if (storedRegistry) {
-          const list = JSON.parse(storedRegistry);
-          const found = list.find((e: any) => e.email?.toLowerCase() === trimmedEmail);
-          if (found) {
-            DEMO_USERS[trimmedEmail] = {
-              id: found.id || `user-${Date.now()}`,
-              employeeId: found.employeeId,
-              email: trimmedEmail,
-              fullName: found.fullName,
-              role: this.resolveRole({
-                role: found.role,
-                email: trimmedEmail,
-                employeeId: found.employeeId,
-                department: found.department,
-              }),
-              department: found.department,
-              designation: found.designation,
-              themePreference: "system",
-              isActive: found.isActive !== false,
-              passwordHash: newPassword,
-            };
-            this.persistRegisteredUsers();
-            return;
-          }
-        }
-      } catch {}
-    }
-
-    throw new Error("No employee account found for this reset link.");
   }
 
   static async updatePassword(newPassword: string): Promise<void> {
     if (this.isSupabaseConfigured()) {
       const supabase = createClient();
       if (supabase) {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session) {
+          throw new Error(
+            "Invalid, expired, or already-used password reset session. Please request a new reset link."
+          );
+        }
+
         const { error } = await supabase.auth.updateUser({
           password: newPassword,
         });
@@ -430,11 +342,11 @@ export class AuthService {
       }
     }
 
-    // Demo Mode: persist updated password on active user's auth record
+    // Demo Mode: persist updated password on active user's auth record (used by Settings page)
     this.loadRegisteredUsers();
     const session = this.getActiveSession();
     if (!session) {
-      throw new Error("No active session. Please use a valid password reset link.");
+      throw new Error("No active session. Please sign in or use a valid password reset link.");
     }
     const key =
       Object.keys(DEMO_USERS).find(

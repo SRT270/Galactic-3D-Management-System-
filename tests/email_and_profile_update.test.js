@@ -200,68 +200,77 @@ test("Email label replacement & self/HR profile editing with login email sync", 
     assert.strictEqual(loggedIn.employeeId, "G3D-EMP-003");
   });
 
-  await t.test("Password reset tokens are signed, single-use, and reset password updates login credentials", async () => {
+  await t.test("Forgot/Reset Password uses native Supabase Auth without Resend/Brevo/demo fallback", async () => {
+    const forgotPage = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(auth)/forgot-password/page.tsx"),
+      "utf8"
+    );
+    const resetPage = fs.readFileSync(
+      path.join(process.cwd(), "src/app/(auth)/reset-password/page.tsx"),
+      "utf8"
+    );
+    assert.strictEqual(/RESEND_API_KEY|BREVO_API_KEY|demoResetUrl/.test(forgotPage), false);
+    assert.strictEqual(/PASSWORD_RECOVERY/.test(resetPage), true);
+    assert.strictEqual(/exchangeCodeForSession/.test(resetPage), true);
+
     setupBrowserEnv();
-    const cache = new Map();
-    const { createResetToken, verifyResetToken, consumeResetToken } = loadTsModule(
-      "src/lib/password-reset.ts",
-      cache
-    );
-    const { sendPasswordResetEmail } = loadTsModule("src/lib/email-delivery.ts", cache);
-    const { AuthService } = loadTsModule("src/features/auth/auth.service.ts", cache);
+    global.window.location.origin = "https://galactic-3-d-management-system.vercel.app";
 
-    const { token } = createResetToken("preethi@galactic-3d.com");
-    const verified = verifyResetToken(token);
-    assert.strictEqual(verified.valid, true);
-    assert.strictEqual(verified.email, "preethi@galactic-3d.com");
+    const calls = { reset: null, update: null };
+    const mockSupabase = {
+      auth: {
+        resetPasswordForEmail: async (email, opts) => {
+          calls.reset = { email, opts };
+          return { error: null };
+        },
+        getSession: async () => ({ data: { session: { user: { email: "user@galactic-3d.com" } } } }),
+        updateUser: async (attrs) => {
+          calls.update = attrs;
+          return { error: null };
+        },
+      },
+    };
 
-    // Tampered token rejected
-    const tampered = verifyResetToken(token + "x");
-    assert.strictEqual(tampered.valid, false);
+    const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const prevKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
 
-    // Consuming succeeds once, then fails on replay
-    const consumed1 = consumeResetToken(token);
-    assert.strictEqual(consumed1.valid, true);
-    const consumed2 = consumeResetToken(token);
-    assert.strictEqual(consumed2.valid, false);
-
-    // Without provider keys, sendPasswordResetEmail honestly reports EMAIL_NOT_CONFIGURED
-    const prevSmtpHost = process.env.SMTP_HOST;
-    const prevSmtpUser = process.env.SMTP_USER;
-    const prevSmtpPass = process.env.SMTP_PASSWORD;
-    const prevResend = process.env.RESEND_API_KEY;
-    const prevBrevo = process.env.BREVO_API_KEY;
-    const prevWebhook = process.env.EMAIL_WEBHOOK_URL;
-    delete process.env.SMTP_HOST;
-    delete process.env.SMTP_USER;
-    delete process.env.SMTP_PASSWORD;
-    delete process.env.RESEND_API_KEY;
-    delete process.env.BREVO_API_KEY;
-    delete process.env.EMAIL_WEBHOOK_URL;
     try {
-      const emailStatus = await sendPasswordResetEmail({
-        to: "preethi@galactic-3d.com",
-        resetUrl: `http://localhost:3000/reset-password?token=${token}`,
+      const fullPath = path.resolve(process.cwd(), "src/features/auth/auth.service.ts");
+      const source = fs.readFileSync(fullPath, "utf8");
+      const { outputText } = ts.transpileModule(source, {
+        compilerOptions: {
+          module: ts.ModuleKind.CommonJS,
+          target: ts.ScriptTarget.ES2020,
+          esModuleInterop: true,
+        },
       });
-      assert.strictEqual(emailStatus.delivered, false);
-      assert.strictEqual(emailStatus.reason, "EMAIL_NOT_CONFIGURED");
-    } finally {
-      if (prevSmtpHost) process.env.SMTP_HOST = prevSmtpHost;
-      if (prevSmtpUser) process.env.SMTP_USER = prevSmtpUser;
-      if (prevSmtpPass) process.env.SMTP_PASSWORD = prevSmtpPass;
-      if (prevResend) process.env.RESEND_API_KEY = prevResend;
-      if (prevBrevo) process.env.BREVO_API_KEY = prevBrevo;
-      if (prevWebhook) process.env.EMAIL_WEBHOOK_URL = prevWebhook;
-    }
+      const mod = { exports: {} };
+      const customRequire = (specifier) => {
+        if (specifier === "@/lib/supabase/client") {
+          return { createClient: () => mockSupabase };
+        }
+        return require(specifier);
+      };
+      const wrapper = `(function(exports, require, module, __filename, __dirname) {\n${outputText}\n})`;
+      const compiled = vm.runInThisContext(wrapper, { filename: fullPath });
+      compiled(mod.exports, customRequire, mod, fullPath, path.dirname(fullPath));
 
-    // Resetting password via token while logged out updates login password
-    await AuthService.resetPasswordWithEmailToken("preethi@galactic-3d.com", "NewSecure@2026");
-    await assert.rejects(
-      () => AuthService.signIn("preethi@galactic-3d.com", "Galactic@3D"),
-      /Invalid corporate credentials/
-    );
-    const signedIn = await AuthService.signIn("preethi@galactic-3d.com", "NewSecure@2026");
-    assert.strictEqual(signedIn.employeeId, "G3D-EMP-002");
+      await mod.exports.AuthService.resetPassword("User@Galactic-3D.com");
+      assert.deepStrictEqual(calls.reset, {
+        email: "user@galactic-3d.com",
+        opts: { redirectTo: "https://galactic-3-d-management-system.vercel.app/reset-password" },
+      });
+
+      await mod.exports.AuthService.updatePassword("NewSecure@2026");
+      assert.deepStrictEqual(calls.update, { password: "NewSecure@2026" });
+    } finally {
+      if (prevUrl) process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
+      else delete process.env.NEXT_PUBLIC_SUPABASE_URL;
+      if (prevKey) process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevKey;
+      else delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    }
   });
 
   await t.test("No placeholder attributes remain in src/ and deleting an employee removes record & login access", async () => {
