@@ -282,15 +282,15 @@ export class EmployeeService {
 
         const { data, error } = await query;
         if (!error && data) {
-          return data.map((d: any) => ({
+          let mapped: Employee[] = data.map((d: any) => ({
             id: d.id,
             userId: d.user_id,
             employeeId: d.employee_id,
             firstName: d.first_name,
             lastName: d.last_name,
-            fullName: `${d.first_name} ${d.last_name}`,
+            fullName: [d.first_name, d.last_name].filter(Boolean).join(" "),
             email: d.email,
-            phone: d.phone,
+            phone: d.phone || "",
             department: d.department,
             designation: d.designation,
             joiningDate: d.joining_date,
@@ -300,6 +300,20 @@ export class EmployeeService {
             createdAt: d.created_at,
             updatedAt: d.updated_at,
           }));
+
+          if (filters?.search?.trim()) {
+            const q = filters.search.trim().toLowerCase();
+            mapped = mapped.filter(
+              (e) =>
+                e.fullName.toLowerCase().includes(q) ||
+                e.employeeId.toLowerCase().includes(q) ||
+                e.email.toLowerCase().includes(q) ||
+                e.designation.toLowerCase().includes(q) ||
+                e.department.toLowerCase().includes(q)
+            );
+          }
+
+          return mapped;
         }
       }
     }
@@ -379,6 +393,30 @@ export class EmployeeService {
    * Onboard a new employee (HR / Admin only)
    */
   public static async createEmployee(input: CreateEmployeeInput): Promise<Employee> {
+    if (this.isSupabaseConfigured()) {
+      const response = await fetch("/api/employees/onboard", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok || !payload?.employee) {
+        throw new Error(payload?.error || "Failed to onboard employee.");
+      }
+
+      const created = payload.employee as Employee;
+      // Keep local cache synchronized without blocking on stale demo entries
+      const employees = this.getStoredEmployees().filter(
+        (e) =>
+          e.employeeId !== created.employeeId &&
+          e.email.toLowerCase() !== created.email.toLowerCase()
+      );
+      employees.unshift(created);
+      this.saveStoredEmployees(employees);
+      return created;
+    }
+
     const employees = this.getStoredEmployees();
 
     // Check duplicate email
@@ -411,10 +449,58 @@ export class EmployeeService {
     return newEmployee;
   }
 
+  private static syncLocalCacheAndSession(updated: Employee): void {
+    const employees = this.getStoredEmployees();
+    const idx = employees.findIndex(
+      (e) => e.id === updated.id || e.employeeId === updated.employeeId
+    );
+    if (idx >= 0) {
+      employees[idx] = updated;
+    } else {
+      employees.unshift(updated);
+    }
+    this.saveStoredEmployees(employees);
+
+    if (typeof window !== "undefined") {
+      try {
+        const sessionRaw = localStorage.getItem("g3d_active_user");
+        if (sessionRaw) {
+          const session = JSON.parse(sessionRaw);
+          if (
+            session.employeeId === updated.employeeId ||
+            (updated.userId && session.id === updated.userId)
+          ) {
+            session.email = updated.email;
+            session.fullName = updated.fullName;
+            session.department = updated.department;
+            session.designation = updated.designation;
+            session.isActive = updated.isActive;
+            localStorage.setItem("g3d_active_user", JSON.stringify(session));
+          }
+        }
+      } catch {}
+    }
+  }
+
   /**
    * Update employee details (HR / Admin only)
    */
   public static async updateEmployee(id: string, input: UpdateEmployeeInput): Promise<Employee> {
+    if (this.isSupabaseConfigured()) {
+      const response = await fetch("/api/employees/update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, ...input }),
+      });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok || !payload?.employee) {
+        throw new Error(payload?.error || "Failed to update employee details.");
+      }
+      const updated = payload.employee as Employee;
+      this.syncLocalCacheAndSession(updated);
+      return updated;
+    }
+
     const employees = this.getStoredEmployees();
     const index = employees.findIndex((e) => e.id === id || e.employeeId === id);
 
@@ -432,20 +518,24 @@ export class EmployeeService {
       throw new Error("First name must have at least 2 characters.");
     }
 
+    const existingEmail = existing.email.trim().toLowerCase();
     const nextEmail =
-      input.email !== undefined ? input.email.trim().toLowerCase() : existing.email.toLowerCase();
+      input.email !== undefined ? input.email.trim().toLowerCase() : existingEmail;
     if (!nextEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail)) {
       throw new Error("Please enter a valid email address.");
     }
 
-    const duplicateEmployee = employees.find(
-      (e) =>
-        e.id !== existing.id &&
-        e.employeeId !== existing.employeeId &&
-        e.email.toLowerCase() === nextEmail
-    );
-    if (duplicateEmployee) {
-      throw new Error(`An employee with email "${nextEmail}" already exists.`);
+    // Skip duplicate-email validation when email is unchanged
+    if (nextEmail !== existingEmail) {
+      const duplicateEmployee = employees.find(
+        (e) =>
+          e.id !== existing.id &&
+          e.employeeId !== existing.employeeId &&
+          e.email.toLowerCase() === nextEmail
+      );
+      if (duplicateEmployee) {
+        throw new Error(`An employee with email "${nextEmail}" already exists.`);
+      }
     }
 
     const nextPhone = input.phone !== undefined ? input.phone.trim() : existing.phone;
@@ -613,12 +703,27 @@ export class EmployeeService {
 
     const fullName = [firstName, lastName].filter(Boolean).join(" ");
 
-    if (this.isSupabaseConfigured() && params.userId) {
-      await AuthService.updateSupabaseEmailAndProfile({
-        userId: params.userId,
-        email,
-        fullName,
+    if (this.isSupabaseConfigured()) {
+      const response = await fetch("/api/employees/update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          employeeId: params.employeeId,
+          userId: params.userId,
+          firstName,
+          lastName,
+          email,
+          phone,
+          selfService: true,
+        }),
       });
+      const payload = await response.json();
+      if (!response.ok || !payload?.ok || !payload?.employee) {
+        throw new Error(payload?.error || "Failed to update profile information.");
+      }
+      const updated = payload.employee as Employee;
+      this.syncLocalCacheAndSession(updated);
+      return updated;
     }
 
     const employees = this.getStoredEmployees();

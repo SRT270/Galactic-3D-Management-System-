@@ -182,7 +182,9 @@ export class AuthService {
             .eq("id", data.user.id)
             .single();
 
-          const employeeRecord = profile?.employees?.[0];
+          const employeeRecord = Array.isArray(profile?.employees)
+            ? profile.employees[0]
+            : profile?.employees;
           const resolvedRole = this.resolveRole({
             role: profile?.role,
             email: data.user.email || trimmedEmail,
@@ -675,30 +677,34 @@ export class AuthService {
 
   static getActiveSession(): UserProfile | null {
     if (typeof window === "undefined") return null;
-    this.loadRegisteredUsers();
+    if (!this.isSupabaseConfigured()) {
+      this.loadRegisteredUsers();
+    }
     try {
       const raw = localStorage.getItem(this.STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        // Reconcile session with latest DEMO_USERS record for this employeeId
-        const synced = Object.values(DEMO_USERS).find(
-          (u) => u.employeeId === parsed.employeeId
-        );
-        if (synced) {
-          parsed.email = synced.email;
-          parsed.fullName = synced.fullName;
-          parsed.department = synced.department;
-          parsed.designation = synced.designation;
-          parsed.role = synced.role;
-          parsed.themePreference = synced.themePreference || parsed.themePreference;
-        } else {
-          parsed.role = this.resolveRole({
-            role: parsed.role,
-            email: parsed.email,
-            employeeId: parsed.employeeId,
-            department: parsed.department,
-          });
+        // Reconcile session with DEMO_USERS only in Demo Mode (never overwrite Supabase session)
+        if (!this.isSupabaseConfigured()) {
+          const synced = Object.values(DEMO_USERS).find(
+            (u) => u.employeeId === parsed.employeeId
+          );
+          if (synced) {
+            parsed.email = synced.email;
+            parsed.fullName = synced.fullName;
+            parsed.department = synced.department;
+            parsed.designation = synced.designation;
+            parsed.role = synced.role;
+            parsed.themePreference = synced.themePreference || parsed.themePreference;
+            return parsed;
+          }
         }
+        parsed.role = this.resolveRole({
+          role: parsed.role,
+          email: parsed.email,
+          employeeId: parsed.employeeId,
+          department: parsed.department,
+        });
         return parsed;
       }
     } catch {

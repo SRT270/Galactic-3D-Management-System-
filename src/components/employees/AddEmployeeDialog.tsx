@@ -59,20 +59,22 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
     try {
       const created = await EmployeeService.createEmployee(formData);
 
-      // Register auth account with default password "Galactic@3D"
-      try {
-        const isHrDept = formData.department === "Administration & HR";
-        AuthService.registerEmployee({
-          email: formData.email,
-          fullName: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
-          employeeId: created.employeeId,
-          department: formData.department,
-          designation: formData.designation,
-          role: isHrDept ? "ADMIN / HR" : "EMPLOYEE",
-        });
-      } catch (authErr: any) {
-        // Auth registration failed or user already existed
-        console.warn("Auth registration note:", authErr?.message);
+      // In Demo Mode, register local auth account with default password "Galactic@3D"
+      // (In Supabase Mode, /api/employees/onboard already created the Auth user + profile)
+      if (!AuthService.isSupabaseConfigured()) {
+        try {
+          const isHrDept = formData.department === "Administration & HR";
+          AuthService.registerEmployee({
+            email: formData.email,
+            fullName: `${formData.firstName.trim()} ${formData.lastName.trim()}`,
+            employeeId: created.employeeId,
+            department: formData.department,
+            designation: formData.designation,
+            role: isHrDept ? "ADMIN / HR" : "EMPLOYEE",
+          });
+        } catch (authErr: any) {
+          console.warn("Auth registration note:", authErr?.message);
+        }
       }
 
       onEmployeeCreated(created);
