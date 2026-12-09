@@ -159,6 +159,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <EmployeeDocumentOnboardingModal
           user={user}
           isOpen={showDocsModal}
+          mandatory={true}
           onComplete={() => setShowDocsModal(false)}
         />
       )}
