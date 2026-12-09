@@ -23,14 +23,12 @@ import { UserProfile } from "@/features/auth/auth.types";
 interface EmployeeDocumentOnboardingModalProps {
   user: UserProfile;
   isOpen: boolean;
-  mandatory?: boolean;
   onComplete: () => void;
 }
 
 export function EmployeeDocumentOnboardingModal({
   user,
   isOpen,
-  mandatory = false,
   onComplete,
 }: EmployeeDocumentOnboardingModalProps) {
   // Document Files
@@ -66,36 +64,6 @@ export function EmployeeDocumentOnboardingModal({
   const [error, setError] = React.useState("");
   const [success, setSuccess] = React.useState(false);
 
-  // Pre-fill existing documents when reopening (e.g. to upload NOC later in Settings)
-  React.useEffect(() => {
-    if (!isOpen || !user?.employeeId) return;
-    const existing = EmployeeDocumentsService.getEmployeeDocuments(user.employeeId);
-    if (existing) {
-      setNocFile(existing.noc?.document || null);
-      setPreviousOrganization(existing.noc?.previousOrganization || "");
-      setClearanceRefNumber(existing.noc?.clearanceRefNumber || "");
-      setNocIssueDate(existing.noc?.issueDate || new Date().toISOString().split("T")[0]);
-
-      setAadharFile(existing.aadhar?.document || null);
-      setAadharNumber(existing.aadhar?.aadharNumber || "");
-      setNameOnAadhar(existing.aadhar?.nameOnAadhar || user.fullName || "");
-
-      setPanFile(existing.pan?.document || null);
-      setPanNumber(existing.pan?.panNumber || "");
-      setDob(existing.pan?.dob || "1995-01-01");
-
-      setBankFile(existing.bankDetails?.document || null);
-      setBankName(existing.bankDetails?.bankName || "");
-      setAccountNumber(existing.bankDetails?.accountNumber || "");
-      setConfirmAccountNumber(existing.bankDetails?.accountNumber || "");
-      setIfscCode(existing.bankDetails?.ifscCode || "");
-      setAccountHolderName(existing.bankDetails?.accountHolderName || user.fullName || "");
-      setBranchName(existing.bankDetails?.branchName || "");
-    }
-    setError("");
-    setSuccess(false);
-  }, [isOpen, user]);
-
   // File Upload Handlers
   const handleFileChange = async (
     e: React.ChangeEvent<HTMLInputElement>,
@@ -123,24 +91,19 @@ export function EmployeeDocumentOnboardingModal({
     e.preventDefault();
     setError("");
 
-    // Validate Compulsory Information & Documents (Aadhar, PAN, Bank Details). NOC is optional and can be uploaded later.
+    // Validate Accompanying Information
+    if (!previousOrganization.trim() || !clearanceRefNumber.trim()) {
+      setError("Please provide previous organization and clearance reference for NOC.");
+      return;
+    }
+
     if (!aadharNumber.trim() || aadharNumber.replace(/\s/g, "").length < 12) {
       setError("Please enter a valid 12-digit Aadhar number.");
       return;
     }
 
-    if (!aadharFile) {
-      setError("Please upload your Aadhar Card copy (image or PDF).");
-      return;
-    }
-
     if (!panNumber.trim() || panNumber.trim().length < 10) {
       setError("Please enter a valid 10-character PAN number.");
-      return;
-    }
-
-    if (!panFile) {
-      setError("Please upload your PAN Card copy (image or PDF).");
       return;
     }
 
@@ -151,11 +114,6 @@ export function EmployeeDocumentOnboardingModal({
 
     if (accountNumber.trim() !== confirmAccountNumber.trim()) {
       setError("Bank account numbers do not match.");
-      return;
-    }
-
-    if (!bankFile) {
-      setError("Please upload your Bank Passbook or Cancelled Cheque proof (image or PDF).");
       return;
     }
 
@@ -208,17 +166,15 @@ export function EmployeeDocumentOnboardingModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="w-full max-w-3xl rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl relative space-y-6 my-8 max-h-[92vh] overflow-y-auto">
-        {/* Dismiss / Close Button (hidden when mandatory on first login) */}
-        {!mandatory && (
-          <button
-            onClick={onComplete}
-            type="button"
-            className="absolute top-5 right-5 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            title="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        )}
+        {/* Dismiss / Close Button */}
+        <button
+          onClick={onComplete}
+          type="button"
+          className="absolute top-5 right-5 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          title="Dismiss / Review Later"
+        >
+          <X className="h-4 w-4" />
+        </button>
 
         {/* Header */}
         <div className="flex items-start gap-4 border-b border-border pb-5">
@@ -238,7 +194,7 @@ export function EmployeeDocumentOnboardingModal({
               Mandatory Onboarding Document Verification
             </h1>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Welcome, <strong className="text-foreground">{user.fullName}</strong>. To activate your corporate access, please upload your mandatory Aadhar card, PAN card, and Bank details below. NOC is optional and can be uploaded later in Settings.
+              Welcome, <strong className="text-foreground">{user.fullName}</strong>. To activate your corporate access, please upload your NOC, Aadhar card, PAN card, and Bank details along with the required information below.
             </p>
           </div>
         </div>
@@ -266,20 +222,21 @@ export function EmployeeDocumentOnboardingModal({
                   <FileBadge className="h-4 w-4" />
                 </div>
                 <div>
-                  <h2 className="text-sm font-bold text-foreground">1. No Objection Certificate (NOC) — Optional</h2>
-                  <p className="text-[11px] text-muted-foreground">Optional during onboarding; can be uploaded later in Settings</p>
+                  <h2 className="text-sm font-bold text-foreground">1. No Objection Certificate (NOC)</h2>
+                  <p className="text-[11px] text-muted-foreground">Upload clearance from previous organization or institution</p>
                 </div>
               </div>
-              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-muted text-muted-foreground">
-                7 days Time Limit • Images or PDF
+              <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary">
+                Images or PDF
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1">
-                <label className="font-semibold text-foreground">Previous Employer / Organization</label>
+                <label className="font-semibold text-foreground">Previous Employer / Organization *</label>
                 <input
                   type="text"
+                  required
                   value={previousOrganization}
                   onChange={(e) => setPreviousOrganization(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -287,9 +244,10 @@ export function EmployeeDocumentOnboardingModal({
               </div>
 
               <div className="space-y-1">
-                <label className="font-semibold text-foreground">NOC / Clearance Reference No.</label>
+                <label className="font-semibold text-foreground">NOC / Clearance Reference No. *</label>
                 <input
                   type="text"
+                  required
                   value={clearanceRefNumber}
                   onChange={(e) => setClearanceRefNumber(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -297,9 +255,10 @@ export function EmployeeDocumentOnboardingModal({
               </div>
 
               <div className="space-y-1 sm:col-span-2">
-                <label className="font-semibold text-foreground">Issue Date</label>
+                <label className="font-semibold text-foreground">Issue Date *</label>
                 <input
                   type="date"
+                  required
                   value={nocIssueDate}
                   onChange={(e) => setNocIssueDate(e.target.value)}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
@@ -383,7 +342,7 @@ export function EmployeeDocumentOnboardingModal({
 
             {/* Aadhar File Upload */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Aadhar Card Copy (Image or PDF) *</label>
+              <label className="text-xs font-semibold text-foreground">Aadhar Card Copy (Image or PDF)</label>
               <div className="flex items-center gap-3">
                 <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-border hover:border-primary/60 bg-card cursor-pointer transition-colors text-xs text-muted-foreground hover:text-foreground">
                   <UploadCloud className="h-4 w-4 text-primary" />
@@ -457,7 +416,7 @@ export function EmployeeDocumentOnboardingModal({
 
             {/* PAN File Upload */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">PAN Card Copy (Image or PDF) *</label>
+              <label className="text-xs font-semibold text-foreground">PAN Card Copy (Image or PDF)</label>
               <div className="flex items-center gap-3">
                 <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-border hover:border-primary/60 bg-card cursor-pointer transition-colors text-xs text-muted-foreground hover:text-foreground">
                   <UploadCloud className="h-4 w-4 text-primary" />
@@ -574,7 +533,7 @@ export function EmployeeDocumentOnboardingModal({
 
             {/* Bank File Upload */}
             <div className="space-y-1.5">
-              <label className="text-xs font-semibold text-foreground">Bank Proof Copy (Cancelled Cheque or Passbook - Image or PDF) *</label>
+              <label className="text-xs font-semibold text-foreground">Bank Proof Copy (Cancelled Cheque or Passbook - Image or PDF)</label>
               <div className="flex items-center gap-3">
                 <label className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-dashed border-border hover:border-primary/60 bg-card cursor-pointer transition-colors text-xs text-muted-foreground hover:text-foreground">
                   <UploadCloud className="h-4 w-4 text-primary" />
