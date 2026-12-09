@@ -69,14 +69,6 @@ export function UserMenu({
 
           <div className="py-1">
             <Link
-              href="/profile"
-              onClick={() => setIsOpen(false)}
-              className="flex items-center gap-2.5 px-3.5 py-2 text-foreground hover:bg-muted transition-colors"
-            >
-              <User className="h-3.5 w-3.5 text-muted-foreground" />
-              <span>Personal Profile</span>
-            </Link>
-            <Link
               href="/settings"
               onClick={() => setIsOpen(false)}
               className="flex items-center gap-2.5 px-3.5 py-2 text-foreground hover:bg-muted transition-colors"

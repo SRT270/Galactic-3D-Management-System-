@@ -20,6 +20,7 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
   React.useEffect(() => {
     if (employee) {
       setFormData({
+        employeeId: employee.employeeId,
         firstName: employee.firstName,
         lastName: employee.lastName,
         email: employee.email,
@@ -86,6 +87,17 @@ export function EditEmployeeDialog({ isOpen, employee, onClose, onEmployeeUpdate
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-foreground">Employee ID *</label>
+            <input
+              type="text"
+              required
+              value={formData.employeeId || ""}
+              onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
+              className="w-full px-3 py-2 text-xs font-mono rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1">
               <label className="text-xs font-semibold text-foreground">First Name *</label>

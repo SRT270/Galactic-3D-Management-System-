@@ -449,10 +449,13 @@ export class EmployeeService {
     return newEmployee;
   }
 
-  private static syncLocalCacheAndSession(updated: Employee): void {
+  private static syncLocalCacheAndSession(updated: Employee, previousEmployeeId?: string): void {
     const employees = this.getStoredEmployees();
     const idx = employees.findIndex(
-      (e) => e.id === updated.id || e.employeeId === updated.employeeId
+      (e) =>
+        e.id === updated.id ||
+        e.employeeId === updated.employeeId ||
+        (previousEmployeeId && e.employeeId === previousEmployeeId)
     );
     if (idx >= 0) {
       employees[idx] = updated;
@@ -463,13 +466,28 @@ export class EmployeeService {
 
     if (typeof window !== "undefined") {
       try {
+        if (previousEmployeeId && previousEmployeeId !== updated.employeeId) {
+          const oldDocsKey = `g3d_employee_docs_prod_${previousEmployeeId}`;
+          const newDocsKey = `g3d_employee_docs_prod_${updated.employeeId}`;
+          const oldDocsRaw = localStorage.getItem(oldDocsKey);
+          if (oldDocsRaw) {
+            const parsedDocs = JSON.parse(oldDocsRaw);
+            parsedDocs.employeeId = updated.employeeId;
+            parsedDocs.email = updated.email;
+            localStorage.setItem(newDocsKey, JSON.stringify(parsedDocs));
+            localStorage.removeItem(oldDocsKey);
+          }
+        }
+
         const sessionRaw = localStorage.getItem("g3d_active_user");
         if (sessionRaw) {
           const session = JSON.parse(sessionRaw);
           if (
             session.employeeId === updated.employeeId ||
+            (previousEmployeeId && session.employeeId === previousEmployeeId) ||
             (updated.userId && session.id === updated.userId)
           ) {
+            session.employeeId = updated.employeeId;
             session.email = updated.email;
             session.fullName = updated.fullName;
             session.department = updated.department;
@@ -487,17 +505,22 @@ export class EmployeeService {
    */
   public static async updateEmployee(id: string, input: UpdateEmployeeInput): Promise<Employee> {
     if (this.isSupabaseConfigured()) {
+      const { employeeId: newEmployeeId, ...restInput } = input;
       const response = await fetch("/api/employees/update", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...input }),
+        body: JSON.stringify({
+          id,
+          ...restInput,
+          ...(newEmployeeId !== undefined ? { newEmployeeId } : {}),
+        }),
       });
       const payload = await response.json();
       if (!response.ok || !payload?.ok || !payload?.employee) {
         throw new Error(payload?.error || "Failed to update employee details.");
       }
       const updated = payload.employee as Employee;
-      this.syncLocalCacheAndSession(updated);
+      this.syncLocalCacheAndSession(updated, id);
       return updated;
     }
 
@@ -543,6 +566,21 @@ export class EmployeeService {
       throw new Error("Phone number is required.");
     }
 
+    const existingEmpCode = existing.employeeId.trim();
+    const nextEmployeeId =
+      input.employeeId !== undefined ? input.employeeId.trim() : existingEmpCode;
+    if (!nextEmployeeId) {
+      throw new Error("Employee ID is required.");
+    }
+    if (nextEmployeeId !== existingEmpCode) {
+      const duplicateEmpId = employees.find(
+        (e) => e.id !== existing.id && e.employeeId === nextEmployeeId
+      );
+      if (duplicateEmpId) {
+        throw new Error(`Employee ID "${nextEmployeeId}" is already assigned to another employee.`);
+      }
+    }
+
     const nextDepartment = input.department ?? existing.department;
     const nextDesignation =
       input.designation !== undefined ? input.designation.trim() : existing.designation;
@@ -555,6 +593,7 @@ export class EmployeeService {
     const updated: Employee = {
       ...existing,
       ...input,
+      employeeId: nextEmployeeId,
       firstName,
       lastName,
       fullName: newFullName,
@@ -568,6 +607,7 @@ export class EmployeeService {
     // Sync login/auth credentials first so email uniqueness errors abort before saving
     AuthService.syncEmployeeAuth({
       employeeId: updated.employeeId,
+      oldEmployeeId: existing.employeeId,
       oldEmail: existing.email,
       email: updated.email,
       fullName: updated.fullName,
@@ -679,6 +719,7 @@ export class EmployeeService {
    */
   public static async updateOwnProfile(params: {
     employeeId: string;
+    newEmployeeId?: string;
     userId?: string;
     currentEmail?: string;
     firstName: string;
@@ -690,7 +731,12 @@ export class EmployeeService {
     const lastName = params.lastName.trim();
     const email = params.email.trim().toLowerCase();
     const phone = params.phone.trim();
+    const nextEmployeeId =
+      params.newEmployeeId !== undefined ? params.newEmployeeId.trim() : params.employeeId;
 
+    if (!nextEmployeeId) {
+      throw new Error("Employee ID is required.");
+    }
     if (!firstName || firstName.length < 2) {
       throw new Error("First name must have at least 2 characters.");
     }
@@ -709,6 +755,7 @@ export class EmployeeService {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           employeeId: params.employeeId,
+          newEmployeeId: nextEmployeeId,
           userId: params.userId,
           firstName,
           lastName,
@@ -722,7 +769,7 @@ export class EmployeeService {
         throw new Error(payload?.error || "Failed to update profile information.");
       }
       const updated = payload.employee as Employee;
-      this.syncLocalCacheAndSession(updated);
+      this.syncLocalCacheAndSession(updated, params.employeeId);
       return updated;
     }
 
@@ -735,6 +782,7 @@ export class EmployeeService {
 
     if (target) {
       return this.updateEmployee(target.id, {
+        employeeId: nextEmployeeId,
         firstName,
         lastName,
         email,

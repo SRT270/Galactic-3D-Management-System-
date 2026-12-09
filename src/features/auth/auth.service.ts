@@ -416,6 +416,7 @@ export class AuthService {
    */
   static syncEmployeeAuth(params: {
     employeeId: string;
+    oldEmployeeId?: string;
     oldEmail?: string;
     email: string;
     fullName: string;
@@ -428,12 +429,14 @@ export class AuthService {
 
     const normalizedNewEmail = params.email.trim().toLowerCase();
     const normalizedOldEmail = params.oldEmail?.trim().toLowerCase();
+    const lookupEmpId = params.oldEmployeeId || params.employeeId;
 
     // Ensure no other employee owns the new email
     for (const [key, account] of Object.entries(DEMO_USERS)) {
       if (
         (key.toLowerCase() === normalizedNewEmail ||
           account.email.toLowerCase() === normalizedNewEmail) &&
+        account.employeeId !== lookupEmpId &&
         account.employeeId !== params.employeeId
       ) {
         throw new Error(`An account with email "${params.email.trim()}" already exists.`);
@@ -444,6 +447,7 @@ export class AuthService {
     let existingAccount: (UserProfile & { passwordHash: string }) | undefined;
     for (const [key, account] of Object.entries(DEMO_USERS)) {
       if (
+        account.employeeId === lookupEmpId ||
         account.employeeId === params.employeeId ||
         (normalizedOldEmail &&
           (key.toLowerCase() === normalizedOldEmail ||
@@ -485,11 +489,13 @@ export class AuthService {
         if (sessionRaw) {
           const session = JSON.parse(sessionRaw);
           if (
+            session.employeeId === lookupEmpId ||
             session.employeeId === params.employeeId ||
             (normalizedOldEmail && session.email?.toLowerCase() === normalizedOldEmail)
           ) {
             const updatedSession: UserProfile = {
               ...session,
+              employeeId: updatedAccount.employeeId,
               email: updatedAccount.email,
               fullName: updatedAccount.fullName,
               department: updatedAccount.department,

@@ -156,6 +156,37 @@ export async function PATCH(request: NextRequest) {
     const fullName = [firstName, lastName].filter(Boolean).join(" ");
     const targetAuthUserId: string | null = existingEmployee.user_id || (isSelf ? caller.id : null);
 
+    const existingEmpCode = String(existingEmployee.employee_id || "").trim();
+    const nextEmployeeId =
+      body.newEmployeeId !== undefined
+        ? String(body.newEmployeeId).trim()
+        : existingEmpCode;
+
+    if (!nextEmployeeId) {
+      return Response.json(
+        { ok: false, error: "Employee ID is required." },
+        { status: 400 }
+      );
+    }
+
+    if (nextEmployeeId !== existingEmpCode) {
+      const { data: dupEmpIdRows } = await supabaseAdmin
+        .from("employees")
+        .select("id")
+        .eq("employee_id", nextEmployeeId);
+
+      const conflictingEmpId = (dupEmpIdRows || []).find(
+        (e: any) => e.id !== existingEmployee.id
+      );
+
+      if (conflictingEmpId) {
+        return Response.json(
+          { ok: false, error: `Employee ID "${nextEmployeeId}" is already assigned to another employee.` },
+          { status: 409 }
+        );
+      }
+    }
+
     // 5. Duplicate-email validation: SKIP if email is unchanged; otherwise exclude current Auth ID & employee ID
     const emailChanged = nextEmail !== existingEmail;
 
@@ -248,8 +279,9 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
-    // 8. Update existing `employees` row (preserving id, user_id, employee_id)
+    // 8. Update existing `employees` row (preserving id, user_id)
     const employeePatch: Record<string, any> = {
+      employee_id: nextEmployeeId,
       first_name: firstName,
       last_name: lastName,
       email: nextEmail,

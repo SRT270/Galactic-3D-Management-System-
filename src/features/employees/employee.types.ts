@@ -33,6 +33,7 @@ export interface CreateEmployeeInput {
 }
 
 export interface UpdateEmployeeInput extends Partial<CreateEmployeeInput> {
+  employeeId?: string;
   isActive?: boolean;
 }
 

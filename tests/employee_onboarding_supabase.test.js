@@ -343,4 +343,190 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
     assert.strictEqual(signedIn.employeeId, "G3D-EMP-002");
     assert.strictEqual(signedIn.role, "EMPLOYEE");
   });
+
+  await t.test("PATCH /api/employees/update updates admin/employee without duplicate-email false positives & supports Employee ID edit", async () => {
+    const authUsers = [
+      { id: "admin-uid-1", email: "sneharokaya.srt27@gmail.com" },
+      { id: "emp-uid-2", email: "ramesh.patel@galactic-3d.com" },
+    ];
+    const profiles = [
+      { id: "admin-uid-1", email: "sneharokaya.srt27@gmail.com", full_name: "Sneha", role: "ADMIN" },
+      { id: "emp-uid-2", email: "ramesh.patel@galactic-3d.com", full_name: "Ramesh Patel", role: "EMPLOYEE" },
+    ];
+    const employees = [
+      {
+        id: "emp-row-1",
+        user_id: "admin-uid-1",
+        employee_id: "G3D-EMP-001",
+        first_name: "Sneha",
+        last_name: "Rokaya",
+        email: "sneharokaya.srt27@gmail.com",
+        phone: "+91 98450 11001",
+        department: "Administration & HR",
+        designation: "Head of HR",
+        employment_type: "Full-Time",
+        work_mode: "Office",
+        is_active: true,
+      },
+      {
+        id: "emp-row-2",
+        user_id: "emp-uid-2",
+        employee_id: "G3D-EMP-002",
+        first_name: "Ramesh",
+        last_name: "Patel",
+        email: "ramesh.patel@galactic-3d.com",
+        phone: "+91 98450 12345",
+        department: "Tech Department",
+        designation: "Engineer",
+        employment_type: "Full-Time",
+        work_mode: "Office",
+        is_active: true,
+      },
+    ];
+
+    let authUpdateCalls = 0;
+    let createUserCalls = 0;
+
+    const fakeAdmin = {
+      auth: {
+        admin: {
+          listUsers: async () => ({ data: { users: authUsers }, error: null }),
+          createUser: async () => {
+            createUserCalls++;
+            throw new Error("createUser must never be called during update");
+          },
+          updateUserById: async (uid, patch) => {
+            authUpdateCalls++;
+            const u = authUsers.find((x) => x.id === uid);
+            if (u && patch.email) u.email = patch.email;
+            return { error: null };
+          },
+        },
+      },
+      from: (table) => {
+        if (table === "profiles") {
+          return {
+            select: () => ({
+              eq: (col, val) => ({
+                maybeSingle: async () => ({ data: profiles.find((p) => p[col] === val) || null, error: null }),
+              }),
+              ilike: (col, val) =>
+                Promise.resolve({
+                  data: profiles.filter((p) => String(p[col]).toLowerCase() === String(val).toLowerCase()),
+                  error: null,
+                }),
+            }),
+            update: (patch) => ({
+              eq: (col, val) => {
+                const p = profiles.find((x) => x[col] === val);
+                if (p) Object.assign(p, patch);
+                return Promise.resolve({ error: null });
+              },
+            }),
+          };
+        }
+        if (table === "employees") {
+          return {
+            select: () => ({
+              or: (expr) => ({
+                maybeSingle: async () => {
+                  const found = employees.find((e) =>
+                    expr.includes(e.id) || expr.includes(e.employee_id) || (e.user_id && expr.includes(e.user_id))
+                  );
+                  return { data: found || null, error: null };
+                },
+              }),
+              ilike: (col, val) =>
+                Promise.resolve({
+                  data: employees.filter((e) => String(e[col]).toLowerCase() === String(val).toLowerCase()),
+                  error: null,
+                }),
+              eq: (col, val) =>
+                Promise.resolve({
+                  data: employees.filter((e) => e[col] === val),
+                  error: null,
+                }),
+            }),
+            update: (patch) => ({
+              eq: (col, val) => ({
+                select: () => ({
+                  single: async () => {
+                    const idx = employees.findIndex((e) => e[col] === val);
+                    if (idx < 0) return { data: null, error: { message: "Not found" } };
+                    employees[idx] = { ...employees[idx], ...patch };
+                    return { data: employees[idx], error: null };
+                  },
+                }),
+              }),
+            }),
+          };
+        }
+        throw new Error(`Unexpected table ${table}`);
+      },
+    };
+
+    const route = loadTsWithMocks("src/app/api/employees/update/route.ts", {
+      "@supabase/supabase-js": { createClient: () => fakeAdmin },
+      "@/lib/supabase/server": {
+        createClient: async () => ({
+          auth: { getUser: async () => ({ data: { user: { id: "admin-uid-1" } }, error: null }) },
+        }),
+      },
+    });
+
+    // 1. Admin edits own profile keeping same email (must NOT fail duplicate check or call createUser)
+    const selfRes = await route.PATCH({
+      json: async () => ({
+        employeeId: "G3D-EMP-001",
+        newEmployeeId: "G3D-EMP-001",
+        userId: "admin-uid-1",
+        firstName: "Sneha",
+        lastName: "Rokaya T",
+        email: "sneharokaya.srt27@gmail.com",
+        phone: "+91 98450 99999",
+        selfService: true,
+      }),
+    });
+    assert.strictEqual(selfRes.status, 200);
+    const selfBody = await selfRes.json();
+    assert.strictEqual(selfBody.employee.phone, "+91 98450 99999");
+    assert.strictEqual(createUserCalls, 0);
+    assert.strictEqual(authUpdateCalls, 0);
+
+    // 2. Changing email to another user's email returns 409
+    const dupRes = await route.PATCH({
+      json: async () => ({
+        id: "emp-row-2",
+        email: "sneharokaya.srt27@gmail.com",
+      }),
+    });
+    assert.strictEqual(dupRes.status, 409);
+
+    // 3. Admin edits employee email + Employee ID -> updates existing Auth user & preserves role
+    const editRes = await route.PATCH({
+      json: async () => ({
+        id: "emp-row-2",
+        newEmployeeId: "G3D-EMP-020",
+        email: "ramesh.new@galactic-3d.com",
+      }),
+    });
+    assert.strictEqual(editRes.status, 200);
+    const editBody = await editRes.json();
+    assert.strictEqual(editBody.employee.employeeId, "G3D-EMP-020");
+    assert.strictEqual(editBody.employee.email, "ramesh.new@galactic-3d.com");
+    assert.strictEqual(authUpdateCalls, 1);
+    assert.strictEqual(profiles[1].role, "EMPLOYEE");
+  });
+
+  await t.test("Personal Profile tab removed and Settings includes Statutory Documents & Employee ID edit", () => {
+    const sidebar = fs.readFileSync(path.join(process.cwd(), "src/components/layout/Sidebar.tsx"), "utf8");
+    const userMenu = fs.readFileSync(path.join(process.cwd(), "src/components/layout/UserMenu.tsx"), "utf8");
+    const settings = fs.readFileSync(path.join(process.cwd(), "src/app/(dashboard)/settings/page.tsx"), "utf8");
+
+    assert.strictEqual(sidebar.includes("Personal Profile"), false);
+    assert.strictEqual(userMenu.includes("Personal Profile"), false);
+    assert.strictEqual(settings.includes("Statutory Documents"), true);
+    assert.strictEqual(settings.includes("Submit Documents Now"), true);
+    assert.strictEqual(settings.includes("employeeIdInput"), true);
+  });
 });

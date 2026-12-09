@@ -34,7 +34,6 @@ interface NavItem {
 const navItems: NavItem[] = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "My Day", href: "/my-day", icon: CalendarCheck },
-  { name: "Personal Profile", href: "/profile", icon: Users },
   { name: "Employees", href: "/employees", icon: Users },
   { name: "Attendance", href: "/attendance", icon: Clock, badge: "Live", badgeColor: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20" },
   { name: "Leave", href: "/leave", icon: CalendarOff },
