@@ -11,7 +11,6 @@ import {
   Info,
   Trash2,
   ExternalLink,
-  RefreshCw,
 } from "lucide-react";
 import Link from "next/link";
 import { useAuth } from "@/features/auth/auth-context";
@@ -22,63 +21,41 @@ export default function NotificationsPage() {
   const { user } = useAuth();
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [loadError, setLoadError] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("All");
 
-  const loadNotifications = React.useCallback(async (showLoading = true) => {
-    if (showLoading) setLoading(true);
-    setLoadError("");
+  const loadNotifications = React.useCallback(async () => {
+    setLoading(true);
     try {
       const data = await NotificationService.getNotifications(user?.id || user?.employeeId, user?.role);
       setNotifications(data);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Failed to load notifications."
-      );
     } finally {
-      if (showLoading) setLoading(false);
+      setLoading(false);
     }
   }, [user]);
 
   React.useEffect(() => {
-    void loadNotifications();
-    const intervalId = window.setInterval(() => {
-      void loadNotifications(false);
-    }, 30_000);
-    return () => window.clearInterval(intervalId);
+    loadNotifications();
   }, [loadNotifications]);
 
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
   const handleMarkAllRead = async () => {
-    try {
-      await NotificationService.markAllAsRead(user?.id || user?.employeeId, user?.role);
-      setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to update notifications.");
-    }
+    await NotificationService.markAllAsRead(user?.id || user?.employeeId, user?.role);
+    setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
   };
 
   const toggleRead = async (id: string, current: boolean) => {
     if (!current) {
-      try {
-        await NotificationService.markAsRead(id);
-        setNotifications((prev) =>
-          prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
-        );
-      } catch (error) {
-        setLoadError(error instanceof Error ? error.message : "Failed to update notification.");
-      }
+      await NotificationService.markAsRead(id);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === id ? { ...n, isRead: true } : n))
+      );
     }
   };
 
   const handleDelete = async (id: string) => {
-    try {
-      await NotificationService.deleteNotification(id);
-      setNotifications((prev) => prev.filter((n) => n.id !== id));
-    } catch (error) {
-      setLoadError(error instanceof Error ? error.message : "Failed to delete notification.");
-    }
+    await NotificationService.deleteNotification(id);
+    setNotifications((prev) => prev.filter((n) => n.id !== id));
   };
 
   const filtered = React.useMemo(() => {
@@ -123,17 +100,7 @@ export default function NotificationsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadNotifications()}
-            disabled={loading}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground shadow-sm transition-colors disabled:opacity-50"
-          >
-            <RefreshCw className={`h-4 w-4${loading ? " animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-          {unreadCount > 0 && (
+        {unreadCount > 0 && (
           <button
             onClick={handleMarkAllRead}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground shadow-sm transition-colors"
@@ -141,18 +108,8 @@ export default function NotificationsPage() {
             <CheckCheck className="h-4 w-4 text-primary" />
             <span>Mark All as Read</span>
           </button>
-          )}
-        </div>
+        )}
       </div>
-
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
 
       {/* Filter Tabs */}
       <div className="flex flex-wrap items-center gap-2 border-b border-border pb-2 text-xs">

@@ -44,39 +44,26 @@ export function EmployeeProfileModal({
   canDelete = false,
 }: EmployeeProfileModalProps) {
   const [documents, setDocuments] = React.useState<any>(null);
-  const [documentsLoading, setDocumentsLoading] = React.useState(false);
-  const [documentsError, setDocumentsError] = React.useState("");
   const [previewDoc, setPreviewDoc] = React.useState<{ name: string; url: string; type: string } | null>(null);
 
   React.useEffect(() => {
     let isCurrent = true;
     if (isOpen && employee) {
       setDocuments(null);
-      setDocumentsError("");
-      setDocumentsLoading(true);
-      EmployeeDocumentsService.getEmployeeDocuments(employee.employeeId, canEdit)
+      EmployeeDocumentsService.getEmployeeDocuments(employee.employeeId)
         .then((docs) => {
           if (isCurrent) setDocuments(docs);
         })
         .catch((error) => {
           console.error("Failed to load employee onboarding documents:", error);
-          if (isCurrent) {
-            setDocumentsError(
-              error instanceof Error ? error.message : "Failed to load employee documents."
-            );
-          }
-        })
-        .finally(() => {
-          if (isCurrent) setDocumentsLoading(false);
         });
     } else if (!employee) {
       setDocuments(null);
-      setDocumentsError("");
     }
     return () => {
       isCurrent = false;
     };
-  }, [employee, isOpen, canEdit]);
+  }, [employee, isOpen]);
 
   const handleDownload = async (
     record: { fileData?: string; fileName?: string; fileType?: string } | null | undefined,
@@ -244,15 +231,6 @@ export function EmployeeProfileModal({
             </span>
           </div>
 
-          {documentsLoading && (
-            <p className="text-[11px] text-muted-foreground">Loading submitted documents...</p>
-          )}
-          {documentsError && (
-            <p role="alert" className="text-[11px] text-destructive">
-              {documentsError}
-            </p>
-          )}
-
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             {/* NOC */}
             <div className="p-3 rounded-xl bg-card border border-border space-y-1.5 flex flex-col justify-between">
@@ -260,16 +238,19 @@ export function EmployeeProfileModal({
                 <span className="text-[10px] font-mono uppercase text-muted-foreground flex items-center justify-between">
                   <span className="flex items-center gap-1 font-bold">
                     <FileBadge className="h-3.5 w-3.5 text-primary" />
-                    1. Optional NOC Document
+                    1. NOC Document
                   </span>
                   {documents?.noc?.document ? (
                     <span className="text-emerald-600 dark:text-emerald-400 font-semibold">Attached</span>
                   ) : (
-                    <span className="text-muted-foreground">Optional</span>
+                    <span className="text-muted-foreground">Info Only</span>
                   )}
                 </span>
                 <p className="font-semibold text-foreground truncate mt-1">
-                  {documents?.noc?.document?.fileName || "NOC can be uploaded later"}
+                  {documents?.noc?.previousOrganization || "Not provided"}
+                </p>
+                <p className="text-[10px] font-mono text-muted-foreground truncate">
+                  Ref: {documents?.noc?.clearanceRefNumber || "N/A"} • Date: {documents?.noc?.issueDate || "N/A"}
                 </p>
               </div>
 

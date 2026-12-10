@@ -20,7 +20,6 @@ import {
   LogOut,
   Sparkles,
   Lock,
-  RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/auth-context";
 import { AttendanceRecord, AttendanceMode, TimeApprovalStatus } from "@/features/attendance/attendance.types";
@@ -40,7 +39,6 @@ export default function AttendancePage() {
   const [records, setRecords] = React.useState<AttendanceRecord[]>([]);
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [loading, setLoading] = React.useState(true);
-  const [loadError, setLoadError] = React.useState("");
   const [search, setSearch] = React.useState("");
   const [selectedDept, setSelectedDept] = React.useState("All");
   const [selectedMode, setSelectedMode] = React.useState("All");
@@ -59,7 +57,6 @@ export default function AttendancePage() {
 
   const loadData = async () => {
     setLoading(true);
-    setLoadError("");
     try {
       const [attData, empData] = await Promise.all([
         AttendanceService.getAttendanceRecords({
@@ -72,10 +69,6 @@ export default function AttendancePage() {
       ]);
       setRecords(attData);
       setEmployees(empData);
-    } catch (error) {
-      setLoadError(
-        error instanceof Error ? error.message : "Failed to load attendance records."
-      );
     } finally {
       setLoading(false);
     }
@@ -262,15 +255,6 @@ export default function AttendancePage() {
 
   return (
     <div className="space-y-6">
-      {loadError && (
-        <div
-          role="alert"
-          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
-
       {/* Top Banner */}
       <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
         <div className="flex items-center gap-3.5">
@@ -300,17 +284,6 @@ export default function AttendancePage() {
 
         {/* Action Controls */}
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void loadData()}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-border bg-card text-xs font-semibold text-foreground hover:bg-muted shadow-sm transition-colors disabled:opacity-50"
-            title="Refresh attendance records"
-          >
-            <RefreshCw className={`h-3.5 w-3.5${loading ? " animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-
           {/* Employee Clock In / Out Action */}
           <button
             onClick={() => setShowSubmitTimeModal(true)}

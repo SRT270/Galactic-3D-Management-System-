@@ -17,7 +17,7 @@ import {
   Sparkles,
   ShieldCheck,
 } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from "recharts";
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Legend, CartesianGrid } from "recharts";
 import { useAuth } from "@/features/auth/auth-context";
 import { EmployeeService } from "@/features/employees/employee.service";
 import { AttendanceService } from "@/features/attendance/attendance.service";
@@ -200,15 +200,8 @@ export default function DashboardPage() {
               <BarChart data={departmentChartData} margin={{ top: 10, right: 10, left: -20, bottom: 10 }}>
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis tick={{ fontSize: 10 }} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--card)",
-                    borderColor: "var(--border)",
-                    borderRadius: "0.75rem",
-                    fontSize: "12px",
-                  }}
-                />
+                <YAxis tick={false} />
+                <Legend />
                 <Bar dataKey="present" fill="#10B981" radius={[4, 4, 0, 0]} name="Office" />
                 <Bar dataKey="wfh" fill="#3B82F6" radius={[4, 4, 0, 0]} name="WFH" />
                 <Bar dataKey="leave" fill="#F59E0B" radius={[4, 4, 0, 0]} name="Leave" />

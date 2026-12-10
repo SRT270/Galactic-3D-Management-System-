@@ -18,27 +18,8 @@ export default function EmployeeDetailPage() {
 
   const [employee, setEmployee] = React.useState<Employee | null>(null);
   const [documents, setDocuments] = React.useState<any>(null);
-  const [documentsError, setDocumentsError] = React.useState("");
   const [loading, setLoading] = React.useState(true);
   const [showEditModal, setShowEditModal] = React.useState(false);
-
-  const downloadDocument = async (file: { fileData: string; fileName: string }) => {
-    try {
-      const response = await fetch(file.fileData);
-      if (!response.ok) throw new Error("Unable to read the submitted document.");
-      const objectUrl = URL.createObjectURL(await response.blob());
-      const link = document.createElement("a");
-      link.href = objectUrl;
-      link.download = file.fileName;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-    } catch (error) {
-      console.error("Failed to download employee document:", error);
-      alert(error instanceof Error ? error.message : "Failed to download document.");
-    }
-  };
 
   React.useEffect(() => {
     let isCurrent = true;
@@ -50,22 +31,9 @@ export default function EmployeeDetailPage() {
           if (!isCurrent) return;
           setEmployee(data);
           setDocuments(null);
-          setDocumentsError("");
           if (data) {
-            try {
-              const docs = await EmployeeDocumentsService.getEmployeeDocuments(
-                data.employeeId,
-                isAdmin
-              );
-              if (isCurrent) setDocuments(docs);
-            } catch (error) {
-              console.error("Failed to load employee onboarding documents:", error);
-              if (isCurrent) {
-                setDocumentsError(
-                  error instanceof Error ? error.message : "Failed to load employee documents."
-                );
-              }
-            }
+            const docs = await EmployeeDocumentsService.getEmployeeDocuments(data.employeeId);
+            if (isCurrent) setDocuments(docs);
           }
         }
       } catch (error) {
@@ -78,7 +46,7 @@ export default function EmployeeDetailPage() {
     return () => {
       isCurrent = false;
     };
-  }, [params, isAdmin]);
+  }, [params]);
 
   if (loading) {
     return (
@@ -216,7 +184,7 @@ export default function EmployeeDetailPage() {
               </div>
               <div>
                 <h3 className="text-sm font-bold text-foreground">Statutory Onboarding & Compliance Documents</h3>
-                <p className="text-xs text-muted-foreground">Aadhar, PAN, and bank details are required. NOC can be uploaded later.</p>
+                <p className="text-xs text-muted-foreground">NOC, Aadhar Card, PAN Card, and Bank Payroll Details</p>
               </div>
             </div>
             <span
@@ -226,11 +194,7 @@ export default function EmployeeDetailPage() {
                   : "bg-amber-500/10 text-amber-500 border-amber-500/20"
               }`}
             >
-              {documents?.isComplete
-                ? "SUBMITTED & VERIFIED"
-                : documentsError
-                ? "LOAD ERROR"
-                : "PENDING UPLOAD"}
+              {documents?.isComplete ? "SUBMITTED & VERIFIED" : "PENDING UPLOAD"}
             </span>
           </div>
 
@@ -242,7 +206,10 @@ export default function EmployeeDetailPage() {
                 No Objection Certificate (NOC)
               </span>
               <p className="font-semibold text-foreground">
-                {documents?.noc?.document?.fileName || "Optional — can be uploaded later"}
+                {documents?.noc?.previousOrganization || "Not submitted"}
+              </p>
+              <p className="text-[11px] font-mono text-muted-foreground">
+                Clearance Ref: {documents?.noc?.clearanceRefNumber || "N/A"} • Date: {documents?.noc?.issueDate || "N/A"}
               </p>
             </div>
 
@@ -290,53 +257,6 @@ export default function EmployeeDetailPage() {
           </div>
         </div>
       </div>
-
-      {isAdmin && (
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
-          <div>
-            <h3 className="text-sm font-bold text-foreground">Submitted document files</h3>
-            <p className="text-xs text-muted-foreground">
-              HR/Admin access only. Download files submitted by this employee.
-            </p>
-          </div>
-          {documentsError && (
-            <p role="alert" className="text-xs text-destructive">{documentsError}</p>
-          )}
-          {!documentsError && !documents?.isComplete && (
-            <p className="text-xs text-muted-foreground">
-              No onboarding documents have been submitted for this employee.
-            </p>
-          )}
-          {documents?.isComplete && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              {([
-                ["NOC", documents.noc?.document],
-                ["Aadhar Card", documents.aadhar?.document],
-                ["PAN Card", documents.pan?.document],
-                ["Bank Proof", documents.bankDetails?.document],
-              ] as const).map(([label, file]) => (
-                <div
-                  key={label}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border p-3"
-                >
-                  <span className="min-w-0 truncate text-xs text-foreground">
-                    {file?.fileName || `${label}: no file attached`}
-                  </span>
-                  {file?.fileData && (
-                    <button
-                      type="button"
-                      onClick={() => void downloadDocument(file)}
-                      className="shrink-0 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-hover"
-                    >
-                      Download
-                    </button>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {isAdmin && (
         <EditEmployeeDialog

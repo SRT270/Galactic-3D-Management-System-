@@ -4,7 +4,6 @@ export type TimeApprovalStatus = "NOT_SUBMITTED" | "PENDING" | "APPROVED" | "REJ
 export interface AttendanceRecord {
   id: string; // UUID
   employeeId: string; // references employees.id
-  employeeUserId?: string;
   empCode: string; // G3D-EMP-XXX
   employeeName: string;
   department: string;

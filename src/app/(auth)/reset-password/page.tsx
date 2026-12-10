@@ -12,13 +12,6 @@ import { createClient } from "@/lib/supabase/client";
 function formatSupabaseRecoveryError(rawError: string, errorCode?: string | null): string {
   const normalized = `${errorCode || ""} ${rawError}`.toLowerCase();
   if (
-    normalized.includes("code verifier") ||
-    normalized.includes("pkce") ||
-    normalized.includes("verifier not found")
-  ) {
-    return "This reset link was opened in a different browser or its session storage was cleared. Request a new link and open it in the same browser.";
-  }
-  if (
     normalized.includes("expired") ||
     normalized.includes("otp_expired") ||
     normalized.includes("already") ||
@@ -34,8 +27,6 @@ function formatSupabaseRecoveryError(rawError: string, errorCode?: string | null
 function ResetPasswordForm() {
   const searchParams = useSearchParams();
   const code = searchParams.get("code") || "";
-  const tokenHash = searchParams.get("token_hash") || "";
-  const tokenType = searchParams.get("type") || "";
   const urlError =
     searchParams.get("error_description") || searchParams.get("error") || "";
   const urlErrorCode = searchParams.get("error_code");
@@ -93,32 +84,6 @@ function ResetPasswordForm() {
           return;
         }
 
-        if (tokenHash) {
-          if (tokenType !== "recovery") {
-            setLinkError(
-              "This password reset link is invalid, expired, or has already been used. Please request a new one."
-            );
-            return;
-          }
-
-          const { data, error: verifyError } = await supabase!.auth.verifyOtp({
-            token_hash: tokenHash,
-            type: "recovery",
-          });
-          if (!cancelled) {
-            if (verifyError) {
-              setLinkError(formatSupabaseRecoveryError(verifyError.message));
-            } else if (data?.user) {
-              setRecoveryEmail(data.user.email || null);
-            } else {
-              setLinkError(
-                "This password reset link is invalid, expired, or has already been used. Please request a new one."
-              );
-            }
-          }
-          return;
-        }
-
         if (code) {
           const { data, error: exchangeError } =
             await supabase!.auth.exchangeCodeForSession(code);
@@ -162,7 +127,7 @@ function ResetPasswordForm() {
       cancelled = true;
       subscription.unsubscribe();
     };
-  }, [code, tokenHash, tokenType, urlError, urlErrorCode]);
+  }, [code, urlError, urlErrorCode]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

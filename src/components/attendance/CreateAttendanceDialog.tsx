@@ -66,7 +66,6 @@ export function CreateAttendanceDialog({
           code: targetEmp.employeeId,
           name: targetEmp.fullName,
           dept: targetEmp.department,
-          userId: targetEmp.userId,
         }
       );
 

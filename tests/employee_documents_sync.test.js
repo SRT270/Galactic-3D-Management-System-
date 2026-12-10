@@ -36,7 +36,7 @@ function loadEmployeeDocumentsService(supabase) {
   return module.exports.EmployeeDocumentsService;
 }
 
-function createSupabaseStore(initialDocuments = null, upsertError = null, selectError = null) {
+function createSupabaseStore(initialDocuments = null, upsertError = null) {
   const rows = new Map();
   if (initialDocuments) rows.set("G3D-EMP-001", initialDocuments);
   let upsertCalls = 0;
@@ -53,10 +53,10 @@ function createSupabaseStore(initialDocuments = null, upsertError = null, select
             eq(column, value) {
               assert.equal(column, "employee_id");
               return {
-              maybeSingle: async () => ({
-                data: rows.has(value) ? { documents: rows.get(value) } : null,
-                error: selectError ? { message: selectError } : null,
-              }),
+                maybeSingle: async () => ({
+                  data: rows.has(value) ? { documents: rows.get(value) } : null,
+                  error: null,
+                }),
               };
             },
           };
@@ -77,23 +77,14 @@ const sampleDocuments = {
   email: "employee@example.com",
   submittedAt: "2026-12-09T10:00:00.000Z",
   isComplete: true,
-  noc: { document: null },
-  aadhar: {
-    aadharNumber: "123456789012",
-    nameOnAadhar: "Employee",
-    document: { fileData: "data:image/png;base64,aadhar", fileName: "aadhar.png" },
-  },
-  pan: {
-    panNumber: "ABCDE1234F",
-    dob: "1995-01-01",
-    document: { fileData: "data:image/png;base64,pan", fileName: "pan.png" },
-  },
+  noc: { previousOrganization: "Example", clearanceRefNumber: "NOC-1", issueDate: "2026-01-01" },
+  aadhar: { aadharNumber: "123456789012", nameOnAadhar: "Employee" },
+  pan: { panNumber: "ABCDE1234F", dob: "1995-01-01" },
   bankDetails: {
     bankName: "Example Bank",
     accountNumber: "123456",
     ifscCode: "EXAM0001",
     accountHolderName: "Employee",
-    document: { fileData: "data:application/pdf;base64,bank", fileName: "bank.pdf" },
   },
 };
 
@@ -116,7 +107,7 @@ test("onboarding documents persist in Supabase and are returned on later reads",
 
   assert.equal(store.upsertCalls, 1);
   assert.equal(loaded.employeeId, "G3D-EMP-001");
-  assert.equal(loaded.noc.document, null);
+  assert.equal(loaded.noc.clearanceRefNumber, "NOC-1");
   assert.equal(saved.isComplete, true);
 });
 
@@ -149,70 +140,8 @@ test("existing browser-only documents are migrated when no shared record exists"
   const loaded = await service.getEmployeeDocuments("G3D-EMP-001");
 
   assert.equal(store.upsertCalls, 1);
-  assert.equal(store.rows.get("G3D-EMP-001").noc.document, null);
+  assert.equal(store.rows.get("G3D-EMP-001").noc.clearanceRefNumber, "NOC-1");
   assert.equal(loaded.isComplete, true);
-});
-
-test("legacy NOC metadata is discarded while the uploaded NOC remains optional", async (t) => {
-  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
-  t.after(() => {
-    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
-    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
-  });
-
-  const store = createSupabaseStore({
-    ...sampleDocuments,
-    noc: { previousOrganization: "Legacy Org", clearanceRefNumber: "NOC-1", issueDate: "2026-01-01" },
-  });
-  const service = loadEmployeeDocumentsService(store);
-  const loaded = await service.getEmployeeDocuments("G3D-EMP-001");
-
-  assert.equal(loaded.isComplete, true);
-  assert.deepEqual(loaded.noc, { document: null });
-});
-
-test("Aadhar, PAN, and bank files are required even when NOC is omitted", async (t) => {
-  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
-  t.after(() => {
-    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
-    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
-  });
-
-  const service = loadEmployeeDocumentsService(createSupabaseStore());
-  const saved = await service.saveEmployeeDocuments("G3D-EMP-001", {
-    ...sampleDocuments,
-    noc: undefined,
-  });
-  assert.equal(saved.isComplete, true);
-  assert.equal(saved.noc.document, null);
-
-  const updated = await service.saveEmployeeDocuments("G3D-EMP-001", {
-    ...saved,
-    noc: {
-      document: { fileData: "data:application/pdf;base64,noc", fileName: "noc.pdf" },
-    },
-  });
-  assert.equal(updated.isComplete, true);
-  assert.equal(updated.noc.document.fileName, "noc.pdf");
-
-  await assert.rejects(
-    service.saveEmployeeDocuments("G3D-EMP-002", {
-      ...sampleDocuments,
-      noc: undefined,
-      bankDetails: { ...sampleDocuments.bankDetails, document: undefined },
-    }),
-    /Upload the Aadhar, PAN, and bank documents/
-  );
 });
 
 test("document submission surfaces Supabase write failures", async (t) => {
@@ -231,30 +160,5 @@ test("document submission surfaces Supabase write failures", async (t) => {
   await assert.rejects(
     service.saveEmployeeDocuments("G3D-EMP-001", sampleDocuments),
     /Failed to save employee documents: permission denied/
-  );
-});
-
-test("missing onboarding table errors explain which Supabase migration to apply", async (t) => {
-  const previousUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const previousKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  process.env.NEXT_PUBLIC_SUPABASE_URL = "https://example.supabase.co";
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
-  t.after(() => {
-    if (previousUrl === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_URL;
-    else process.env.NEXT_PUBLIC_SUPABASE_URL = previousUrl;
-    if (previousKey === undefined) delete process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    else process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = previousKey;
-  });
-
-  const service = loadEmployeeDocumentsService(
-    createSupabaseStore(
-      null,
-      null,
-      "Could not find the table 'public.employee_onboarding_documents' in the schema cache"
-    )
-  );
-  await assert.rejects(
-    service.getEmployeeDocuments("G3D-EMP-001"),
-    /012_create_employee_onboarding_documents\.sql/
   );
 });

@@ -95,6 +95,9 @@ export interface EmployeeOnboardingDocuments {
   // 1. NOC (No Objection Certificate)
   noc: {
     document?: UploadedFileRecord | null;
+    previousOrganization: string;
+    clearanceRefNumber: string;
+    issueDate: string;
   };
 
   // 2. Aadhar Card

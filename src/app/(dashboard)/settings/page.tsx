@@ -352,7 +352,7 @@ export default function SettingsPage() {
                 <div>
                   <h3 className="text-sm font-bold text-foreground">Statutory Documents &amp; Compliance</h3>
                   <p className="text-xs text-muted-foreground">
-                    Aadhar, PAN, and bank documents are required. NOC can be uploaded later.
+                    NOC, Aadhar Card, PAN Card, and Payroll Bank Details.
                   </p>
                 </div>
               </div>
@@ -378,7 +378,7 @@ export default function SettingsPage() {
                   <div>
                     <h4 className="text-xs font-bold">Mandatory Statutory Documents Pending Submission</h4>
                     <p className="text-[11px] text-muted-foreground">
-                      Upload your Aadhar, PAN, and bank documents with their details to complete onboarding. NOC can be uploaded later.
+                      Your onboarding dossier is missing NOC, Aadhar card, PAN card, or bank details. Submit them to clear compliance.
                     </p>
                   </div>
                 </div>
@@ -395,7 +395,7 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    <strong>Onboarding Complete:</strong> Aadhar, PAN, and bank details are on record. NOC may be uploaded later.
+                    <strong>Statutory Compliance Verified:</strong> All onboarding documents (NOC, Aadhar, PAN, Bank Details) are on record.
                   </span>
                 </div>
                 {documents?.submittedAt && (
@@ -414,21 +414,25 @@ export default function SettingsPage() {
                     <FileBadge className="h-3.5 w-3.5 text-primary" />
                     1. No Objection Certificate (NOC)
                   </span>
-                  {documents?.noc?.document ? (
+                  {documents?.noc ? (
                     <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="h-3 w-3" /> Submitted
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono text-muted-foreground">Optional</span>
+                    <span className="text-[10px] font-mono text-amber-500 flex items-center gap-1">
+                      <AlertCircle className="h-3 w-3" /> Pending
+                    </span>
                   )}
                 </div>
-                {documents?.noc?.document ? (
+                {documents?.noc ? (
                   <div className="text-[11px] space-y-1 text-muted-foreground">
-                    <p>{documents.noc.document.fileName}</p>
+                    <p><strong>Previous Org:</strong> {documents.noc.previousOrganization}</p>
+                    <p><strong>Ref No:</strong> {documents.noc.clearanceRefNumber}</p>
+                    <p><strong>Issue Date:</strong> {documents.noc.issueDate}</p>
                   </div>
                 ) : (
                   <p className="text-[11px] text-muted-foreground italic">
-                    NOC can be uploaded later.
+                    Clearance from previous institution pending upload.
                   </p>
                 )}
               </div>

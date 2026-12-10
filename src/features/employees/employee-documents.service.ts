@@ -9,48 +9,11 @@ const DOCUMENTS_TABLE = "employee_onboarding_documents";
 const memoryDocsStore: Record<string, EmployeeOnboardingDocuments> = {};
 
 export class EmployeeDocumentsService {
-  private static isCompleteRecord(docs: EmployeeOnboardingDocuments): boolean {
-    return Boolean(
-      docs.aadhar?.document?.fileData &&
-        docs.aadhar.aadharNumber?.replace(/\s/g, "").length === 12 &&
-        docs.aadhar.nameOnAadhar?.trim() &&
-        docs.pan?.document?.fileData &&
-        docs.pan.panNumber?.trim().length === 10 &&
-        docs.pan.dob &&
-        docs.bankDetails?.document?.fileData &&
-        docs.bankDetails.bankName?.trim() &&
-        docs.bankDetails.accountNumber?.trim() &&
-        docs.bankDetails.ifscCode?.trim() &&
-        docs.bankDetails.accountHolderName?.trim()
-    );
-  }
-
-  private static normalizeDocuments(
-    docs: EmployeeOnboardingDocuments
-  ): EmployeeOnboardingDocuments {
-    return {
-      ...docs,
-      noc: { document: docs.noc?.document || null },
-      isComplete: this.isCompleteRecord(docs),
-    };
-  }
-
   private static isSupabaseConfigured(): boolean {
     return !!(
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
     );
-  }
-
-  private static getDatabaseErrorMessage(message: string): string {
-    if (
-      message.includes(DOCUMENTS_TABLE) &&
-      /schema cache|does not exist|could not find/i.test(message)
-    ) {
-      return "Supabase onboarding storage is not set up. Ask an administrator to apply migration 012_create_employee_onboarding_documents.sql to the Supabase project used by this app.";
-    }
-
-    return message;
   }
 
   private static getLegacyDocuments(employeeId: string): EmployeeOnboardingDocuments | null {
@@ -110,23 +73,11 @@ export class EmployeeDocumentsService {
    * Retrieve employee onboarding documents
    */
   public static async getEmployeeDocuments(
-    employeeId: string,
-    asAdministrator = false
+    employeeId: string
   ): Promise<EmployeeOnboardingDocuments | null> {
     if (!employeeId) return null;
 
     if (this.isSupabaseConfigured()) {
-      if (asAdministrator) {
-        const response = await fetch(
-          `/api/employees/documents?employeeId=${encodeURIComponent(employeeId)}`
-        );
-        const payload = await response.json();
-        if (!response.ok || !payload?.ok) {
-          throw new Error(payload?.error || "Failed to load employee documents.");
-        }
-        return (payload.documents as EmployeeOnboardingDocuments | null) || null;
-      }
-
       const supabase = createClient();
       if (!supabase) {
         throw new Error("Unable to initialize Supabase to load employee documents.");
@@ -139,40 +90,31 @@ export class EmployeeDocumentsService {
         .maybeSingle();
 
       if (error) {
-        throw new Error(
-          `Failed to load employee documents: ${this.getDatabaseErrorMessage(error.message)}`
-        );
+        throw new Error(`Failed to load employee documents: ${error.message}`);
       }
 
       if (data?.documents) {
-        return this.normalizeDocuments(data.documents as EmployeeOnboardingDocuments);
+        return data.documents as EmployeeOnboardingDocuments;
       }
 
       const legacyDocuments = this.getLegacyDocuments(employeeId);
       if (!legacyDocuments) return null;
-      const normalizedLegacyDocuments = this.normalizeDocuments(legacyDocuments);
 
       const { error: migrationError } = await supabase
         .from(DOCUMENTS_TABLE)
         .upsert(
-          { employee_id: employeeId, documents: normalizedLegacyDocuments },
+          { employee_id: employeeId, documents: legacyDocuments },
           { onConflict: "employee_id" }
         );
 
       if (migrationError) {
-        throw new Error(
-          `Failed to sync existing employee documents: ${this.getDatabaseErrorMessage(
-            migrationError.message
-          )}`
-        );
+        throw new Error(`Failed to sync existing employee documents: ${migrationError.message}`);
       }
 
-      return normalizedLegacyDocuments;
+      return legacyDocuments;
     }
 
-    const storedDocuments =
-      memoryDocsStore[employeeId] || this.getLegacyDocuments(employeeId);
-    return storedDocuments ? this.normalizeDocuments(storedDocuments) : null;
+    return memoryDocsStore[employeeId] || this.getLegacyDocuments(employeeId);
   }
 
   /**
@@ -193,13 +135,8 @@ export class EmployeeDocumentsService {
   ): Promise<EmployeeOnboardingDocuments> {
     if (!employeeId) throw new Error("Employee ID is required to save documents.");
 
-    const normalizedDocs = this.normalizeDocuments(docs);
-    if (!normalizedDocs.isComplete) {
-      throw new Error("Upload the Aadhar, PAN, and bank documents and complete their required details.");
-    }
-
     const completedRecord: EmployeeOnboardingDocuments = {
-      ...normalizedDocs,
+      ...docs,
       employeeId,
       submittedAt: new Date().toISOString(),
       isComplete: true,
@@ -219,9 +156,7 @@ export class EmployeeDocumentsService {
         );
 
       if (error) {
-        throw new Error(
-          `Failed to save employee documents: ${this.getDatabaseErrorMessage(error.message)}`
-        );
+        throw new Error(`Failed to save employee documents: ${error.message}`);
       }
     } else {
       memoryDocsStore[employeeId] = completedRecord;
@@ -240,7 +175,7 @@ export class EmployeeDocumentsService {
       await NotificationService.addNotification({
         recipientId: "HR_ADMIN",
         title: "New Employee Documents Received",
-        message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted the required Aadhar, PAN, and bank documents. NOC may be submitted later.`,
+        message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted mandatory onboarding documents (NOC, Aadhar, PAN, Bank Details) for HR review and offer letter input.`,
         category: "ONBOARDING",
         link: "/employees",
       });

@@ -6,7 +6,6 @@ import { usePathname } from "next/navigation";
 import { Bell, Calendar, Sparkles } from "lucide-react";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
-import { NotificationService } from "@/features/notifications/notification.service";
 
 const routeTitles: Record<string, { title: string; subtitle: string }> = {
   "/dashboard": { title: "Executive Dashboard", subtitle: "Industrial Operations & Workforce Overview" },
@@ -41,9 +40,6 @@ export function Header({
   };
 
   const [currentDate, setCurrentDate] = React.useState<string>("");
-  const [unreadNotifications, setUnreadNotifications] = React.useState(0);
-  const userId = user?.id;
-  const userRole = user?.role;
 
   React.useEffect(() => {
     const now = new Date();
@@ -56,32 +52,6 @@ export function Header({
       })
     );
   }, []);
-
-  React.useEffect(() => {
-    let isCurrent = true;
-    const loadUnreadCount = async () => {
-      if (!userId) {
-        setUnreadNotifications(0);
-        return;
-      }
-
-      try {
-        const notifications = await NotificationService.getNotifications(userId, userRole);
-        if (isCurrent) {
-          setUnreadNotifications(notifications.filter((item) => !item.isRead).length);
-        }
-      } catch (error) {
-        console.error("Failed to load unread notification count:", error);
-      }
-    };
-
-    void loadUnreadCount();
-    const intervalId = window.setInterval(() => void loadUnreadCount(), 30_000);
-    return () => {
-      isCurrent = false;
-      window.clearInterval(intervalId);
-    };
-  }, [userId, userRole]);
 
   return (
     <header className="h-16 px-4 lg:px-8 border-b border-border/60 bg-card/75 backdrop-blur-xl sticky top-0 z-20 flex items-center justify-between transition-colors">
@@ -107,15 +77,10 @@ export function Header({
         <Link
           href="/notifications"
           className="relative w-9 h-9 rounded-lg border border-border bg-card hover:bg-muted/60 text-foreground flex items-center justify-center transition-colors focus:outline-none"
-          title={unreadNotifications > 0 ? `${unreadNotifications} unread notifications` : "Notifications"}
-          aria-label={unreadNotifications > 0 ? `${unreadNotifications} unread notifications` : "Notifications"}
+          title="Notifications"
         >
           <Bell className="h-4 w-4 text-muted-foreground hover:text-foreground" />
-          {unreadNotifications > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-4 h-4 rounded-full bg-primary px-1 text-[9px] font-bold text-white ring-2 ring-card flex items-center justify-center">
-              {unreadNotifications > 99 ? "99+" : unreadNotifications}
-            </span>
-          )}
+          <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-primary ring-2 ring-card animate-pulse" />
         </Link>
 
         {/* Theme Toggle */}
