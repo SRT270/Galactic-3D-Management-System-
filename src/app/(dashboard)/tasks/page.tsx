@@ -30,6 +30,7 @@ export default function TasksPage() {
   const { user } = useAuth();
   const [tasks, setTasks] = React.useState<TaskItem[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [taskError, setTaskError] = React.useState("");
   const [selectedDept, setSelectedDept] = React.useState<string>("All");
   const [viewMode, setViewMode] = React.useState<"kanban" | "list">("kanban");
   const [priorityFilter, setPriorityFilter] = React.useState<string>("All");
@@ -44,11 +45,18 @@ export default function TasksPage() {
   const [assigneeName, setAssigneeName] = React.useState(user?.fullName || "");
   const [members, setMembers] = React.useState("");
 
+  React.useEffect(() => {
+    if (user) setAssigneeName(user.fullName);
+  }, [user]);
+
   const loadTasks = async () => {
     setLoading(true);
+    setTaskError("");
     try {
       const data = await TaskService.getTasks();
       setTasks(data);
+    } catch (error) {
+      setTaskError(error instanceof Error ? error.message : "Failed to load tasks.");
     } finally {
       setLoading(false);
     }
@@ -59,18 +67,28 @@ export default function TasksPage() {
   }, []);
 
   const handleStatusChange = async (id: string, newStatus: TaskStatus) => {
-    const updated = await TaskService.updateTaskStatus(
-      id,
-      newStatus,
-      user ? { id: user.id, role: user.role } : undefined
-    );
-    setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+    try {
+      const updated = await TaskService.updateTaskStatus(
+        id,
+        newStatus,
+        user ? { id: user.id, role: user.role } : undefined
+      );
+      setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
+      setTaskError("");
+    } catch (error) {
+      setTaskError(error instanceof Error ? error.message : "Failed to update task.");
+    }
   };
 
   const handleDeleteTask = async (id: string, taskTitle: string) => {
     if (confirm(`Are you sure you want to delete task "${taskTitle}"?`)) {
-      await TaskService.deleteTask(id);
-      setTasks((prev) => prev.filter((t) => t.id !== id));
+      try {
+        await TaskService.deleteTask(id);
+        setTasks((prev) => prev.filter((t) => t.id !== id));
+        setTaskError("");
+      } catch (error) {
+        setTaskError(error instanceof Error ? error.message : "Failed to delete task.");
+      }
     }
   };
 
@@ -78,22 +96,27 @@ export default function TasksPage() {
     e.preventDefault();
     if (!title.trim()) return;
 
-    const created = await TaskService.createTask({
-      title,
-      description,
-      priority,
-      department,
-      assigneeName,
-      assigneeId: user?.id,
-      members,
-      dueDate,
-    }, user ? { id: user.id, role: user.role } : undefined);
+    try {
+      const created = await TaskService.createTask({
+        title,
+        description,
+        priority,
+        department,
+        assigneeName,
+        assigneeId: user?.id,
+        members,
+        dueDate,
+      }, user ? { id: user.id, role: user.role } : undefined);
 
-    setTasks((prev) => [created, ...prev]);
-    setShowAddModal(false);
-    setTitle("");
-    setDescription("");
-    setMembers("");
+      setTasks((prev) => [created, ...prev]);
+      setShowAddModal(false);
+      setTitle("");
+      setDescription("");
+      setMembers("");
+      setTaskError("");
+    } catch (error) {
+      setTaskError(error instanceof Error ? error.message : "Failed to create task.");
+    }
   };
 
   const columns: { title: string; status: TaskStatus; color: string }[] = [
@@ -130,6 +153,15 @@ export default function TasksPage() {
 
   return (
     <div className="space-y-6">
+      {taskError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          {taskError}
+        </div>
+      )}
+
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
         <div className="flex items-center gap-3.5">
@@ -349,13 +381,15 @@ export default function TasksPage() {
                                         {task.dueDate}
                                       </span>
                                       {/* Requirement: Delete Task Button */}
-                                      <button
-                                        onClick={() => handleDeleteTask(task.id, task.title)}
-                                        className="p-1 rounded text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-colors opacity-0 group-hover:opacity-100"
-                                        title="Delete this task"
-                                      >
-                                        <Trash2 className="h-3 w-3" />
-                                      </button>
+                                      {(user?.role === "ADMIN / HR" || task.createdBy === user?.id) && (
+                                        <button
+                                          onClick={() => handleDeleteTask(task.id, task.title)}
+                                          className="p-1 rounded text-muted-foreground/50 hover:text-destructive hover:bg-destructive/10 transition-colors opacity-0 group-hover:opacity-100"
+                                          title="Delete this task"
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                      )}
                                     </div>
                                   </div>
 

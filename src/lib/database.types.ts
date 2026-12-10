@@ -252,6 +252,10 @@ export interface Database {
           due_date: string | null;
           progress_percentage: number;
           created_by: string | null;
+          assignee_id: string | null;
+          assignee_name: string;
+          members: string | null;
+          legacy_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -265,6 +269,10 @@ export interface Database {
           due_date?: string | null;
           progress_percentage?: number;
           created_by?: string | null;
+          assignee_id?: string | null;
+          assignee_name?: string;
+          members?: string | null;
+          legacy_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -278,6 +286,10 @@ export interface Database {
           due_date?: string | null;
           progress_percentage?: number;
           created_by?: string | null;
+          assignee_id?: string | null;
+          assignee_name?: string;
+          members?: string | null;
+          legacy_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };

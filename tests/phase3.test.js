@@ -55,6 +55,7 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "016_shared_leave_request_persistence.sql",
       "017_persist_notifications.sql",
       "018_shared_dashboard_attendance_summary.sql",
+      "019_share_tasks_across_users.sql",
     ];
 
     for (const file of migrations) {
@@ -172,5 +173,23 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.doesNotMatch(migration, /login_time|logout_time|employee_name/i);
     assert.match(migration, /NOTIFY pgrst, 'reload schema'/i);
     assert.match(attendancePolicy, /employee_id IN[\s\S]*WHERE user_id = auth\.uid\(\)/i);
+  });
+
+  await t.test("Tasks are shared across authenticated users and persisted in Supabase", () => {
+    const migration = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/019_share_tasks_across_users.sql"),
+      "utf8"
+    );
+    const taskService = fs.readFileSync(
+      path.join(process.cwd(), "src/features/tasks/task.service.ts"),
+      "utf8"
+    );
+
+    assert.match(migration, /Tasks viewable by all authenticated users[\s\S]*USING \(TRUE\)/i);
+    assert.match(migration, /Task creators and admins can delete tasks/i);
+    assert.match(migration, /legacy_id/);
+    assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.select\("\*"\)/);
+    assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.insert\(/);
+    assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.update\(/);
   });
 });
