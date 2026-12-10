@@ -386,6 +386,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
 
     let authUpdateCalls = 0;
     let createUserCalls = 0;
+    let callerId = "admin-uid-1";
 
     const fakeAdmin = {
       auth: {
@@ -469,7 +470,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
       "@supabase/supabase-js": { createClient: () => fakeAdmin },
       "@/lib/supabase/server": {
         createClient: async () => ({
-          auth: { getUser: async () => ({ data: { user: { id: "admin-uid-1" } }, error: null }) },
+          auth: { getUser: async () => ({ data: { user: { id: callerId } }, error: null }) },
         }),
       },
     });
@@ -493,7 +494,23 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
     assert.strictEqual(createUserCalls, 0);
     assert.strictEqual(authUpdateCalls, 0);
 
-    // 2. Changing email to another user's email returns 409
+    // 2. Employees can change their own email and the Auth login is updated too.
+    callerId = "emp-uid-2";
+    const selfEmailRes = await route.PATCH({
+      json: async () => ({
+        employeeId: "G3D-EMP-002",
+        userId: "emp-uid-2",
+        email: "ramesh.self@galactic-3d.com",
+        selfService: true,
+      }),
+    });
+    assert.strictEqual(selfEmailRes.status, 200);
+    assert.strictEqual(authUsers[1].email, "ramesh.self@galactic-3d.com");
+    assert.strictEqual(profiles[1].email, "ramesh.self@galactic-3d.com");
+    assert.strictEqual(employees[1].email, "ramesh.self@galactic-3d.com");
+    callerId = "admin-uid-1";
+
+    // 3. Changing email to another user's email returns 409
     const dupRes = await route.PATCH({
       json: async () => ({
         id: "emp-row-2",
@@ -502,7 +519,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
     });
     assert.strictEqual(dupRes.status, 409);
 
-    // 3. Admin edits employee email + Employee ID -> updates existing Auth user & preserves role
+    // 4. Admin edits employee email + Employee ID -> updates Auth, profile and employee records
     const editRes = await route.PATCH({
       json: async () => ({
         id: "emp-row-2",
@@ -514,7 +531,10 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
     const editBody = await editRes.json();
     assert.strictEqual(editBody.employee.employeeId, "G3D-EMP-020");
     assert.strictEqual(editBody.employee.email, "ramesh.new@galactic-3d.com");
-    assert.strictEqual(authUpdateCalls, 1);
+    assert.strictEqual(authUsers[1].email, "ramesh.new@galactic-3d.com");
+    assert.strictEqual(profiles[1].email, "ramesh.new@galactic-3d.com");
+    assert.strictEqual(employees[1].email, "ramesh.new@galactic-3d.com");
+    assert.strictEqual(authUpdateCalls, 2);
     assert.strictEqual(profiles[1].role, "EMPLOYEE");
   });
 
