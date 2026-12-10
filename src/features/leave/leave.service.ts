@@ -203,7 +203,9 @@ export class LeaveService {
     try {
       const data = localStorage.getItem(this.STORAGE_KEY);
       if (data) return JSON.parse(data);
-    } catch {}
+    } catch (error) {
+      console.error("Failed to notify HR about new leave application:", error);
+    }
     this.saveStored(INITIAL_LEAVE_REQUESTS);
     return INITIAL_LEAVE_REQUESTS;
   }
@@ -212,7 +214,9 @@ export class LeaveService {
     if (typeof window === "undefined") return;
     try {
       localStorage.setItem(this.STORAGE_KEY, JSON.stringify(data));
-    } catch {}
+    } catch (error) {
+      console.error("Failed to notify employee about leave decision:", error);
+    }
   }
 
   public static async getLeaveRequests(employeeId?: string): Promise<LeaveRequest[]> {

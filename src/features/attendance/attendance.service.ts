@@ -146,6 +146,14 @@ function generateSeedAttendance(): AttendanceRecord[] {
 export class AttendanceService {
   private static STORAGE_KEY = "g3d_attendance_records_prod";
 
+  private static notifyEmployee(
+    notification: Parameters<typeof NotificationService.addNotification>[0]
+  ): void {
+    void NotificationService.addNotification(notification).catch((error) => {
+      console.error("Failed to send attendance notification:", error);
+    });
+  }
+
   private static isSupabaseConfigured(): boolean {
     return Boolean(
       process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -567,7 +575,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReason = null;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Verified",
           message: `Your login time (${newLoginTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
@@ -580,7 +588,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReason = rejectionReason || "Login time judged inaccurate / rejected by HR.";
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Rejected",
           message: `Your login time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLoginReason}`,
@@ -598,7 +606,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReason = null;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Verified",
           message: `Your logout time (${newLogoutTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
@@ -611,7 +619,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReason = rejectionReason || "Logout time judged inaccurate / rejected by HR.";
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Rejected",
           message: `Your logout time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLogoutReason}`,
@@ -715,7 +723,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReviewedAt = nowIso;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Corrected by HR",
           message: `Your rejected login time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
@@ -731,7 +739,7 @@ export class AttendanceService {
         newLoginReviewedBy = null;
         newLoginReviewedAt = null;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Login Time Reset",
           message: `Your rejected login time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your login time.`,
@@ -751,7 +759,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReviewedAt = nowIso;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Corrected by HR",
           message: `Your rejected logout time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
@@ -767,7 +775,7 @@ export class AttendanceService {
         newLogoutReviewedBy = null;
         newLogoutReviewedAt = null;
 
-        NotificationService.addNotification({
+        this.notifyEmployee({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Logout Time Reset",
           message: `Your rejected logout time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your logout time.`,

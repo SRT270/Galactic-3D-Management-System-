@@ -53,6 +53,7 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "014_audit_attendance_trigger_security_definer.sql",
       "015_attendance_read_visibility_policy.sql",
       "016_shared_leave_request_persistence.sql",
+      "017_persist_notifications.sql",
     ];
 
     for (const file of migrations) {
@@ -163,5 +164,16 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.ok(leaveSql.includes("public.auth_is_admin()"));
     assert.ok(leaveSql.includes("WHERE user_id = auth.uid()"));
     assert.ok(leaveSql.includes("FOR DELETE"));
+  });
+
+  await t.test("Migration 017 persists notifications and limits employee delivery to self or admins", () => {
+    const notificationSql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/017_persist_notifications.sql"),
+      "utf8"
+    );
+    assert.ok(notificationSql.includes("legacy_id TEXT"));
+    assert.ok(notificationSql.includes("recipient_id = auth.uid()"));
+    assert.ok(notificationSql.includes("WHERE role = 'ADMIN'"));
+    assert.ok(notificationSql.includes("FOR DELETE"));
   });
 });

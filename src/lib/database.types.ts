@@ -344,6 +344,7 @@ export interface Database {
           link: string | null;
           is_read: boolean;
           created_at: string;
+          legacy_id: string | null;
         };
         Insert: {
           id?: string;
@@ -354,6 +355,7 @@ export interface Database {
           link?: string | null;
           is_read?: boolean;
           created_at?: string;
+          legacy_id?: string | null;
         };
         Update: {
           id?: string;
@@ -364,6 +366,7 @@ export interface Database {
           link?: string | null;
           is_read?: boolean;
           created_at?: string;
+          legacy_id?: string | null;
         };
       };
       audit_logs: {
