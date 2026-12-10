@@ -213,6 +213,9 @@ test("Email label replacement & self/HR profile editing with login email sync", 
     assert.strictEqual(/RESEND_API_KEY|BREVO_API_KEY|demoResetUrl/.test(forgotPage), false);
     assert.strictEqual(/PASSWORD_RECOVERY/.test(resetPage), true);
     assert.strictEqual(/exchangeCodeForSession/.test(resetPage), true);
+    assert.strictEqual(/verifyOtp/.test(resetPage), true);
+    assert.strictEqual(/token_hash/.test(resetPage), true);
+    assert.strictEqual(/different browser/.test(resetPage), true);
 
     setupBrowserEnv();
     global.window.location.origin = "https://galactic-3-d-management-system.vercel.app";

@@ -146,6 +146,147 @@ function generateSeedAttendance(): AttendanceRecord[] {
 export class AttendanceService {
   private static STORAGE_KEY = "g3d_attendance_records_prod";
 
+  private static isSupabaseConfigured(): boolean {
+    return Boolean(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+  }
+
+  private static getSupabaseClient() {
+    const supabase = createClient();
+    if (!supabase) {
+      throw new Error("Unable to initialize Supabase to load attendance records.");
+    }
+    return supabase;
+  }
+
+  private static mapSupabaseRecord(row: any): AttendanceRecord {
+    const employee = Array.isArray(row.employees) ? row.employees[0] : row.employees;
+    return {
+      id: row.id,
+      employeeId: row.employee_id,
+      employeeUserId: employee?.user_id || undefined,
+      empCode: employee?.employee_id || "",
+      employeeName: [employee?.first_name, employee?.last_name].filter(Boolean).join(" "),
+      department: employee?.department || "",
+      attendanceDate: row.attendance_date,
+      mode: row.mode,
+      loginTime: row.login_time,
+      logoutTime: row.logout_time,
+      hoursWorked: row.hours_worked === null ? null : Number(row.hours_worked),
+      submittedLoginTime: row.submitted_login_time,
+      submittedLogoutTime: row.submitted_logout_time,
+      loginApprovalStatus: row.login_approval_status || "NOT_SUBMITTED",
+      logoutApprovalStatus: row.logout_approval_status || "NOT_SUBMITTED",
+      loginReviewedBy: row.login_reviewed_by,
+      loginReviewedAt: row.login_reviewed_at,
+      loginRejectionReason: row.login_rejection_reason,
+      logoutReviewedBy: row.logout_reviewed_by,
+      logoutReviewedAt: row.logout_reviewed_at,
+      logoutRejectionReason: row.logout_rejection_reason,
+      timeApprovalStatus: row.time_approval_status,
+      rejectionReason: row.rejection_reason,
+      reviewedAt: row.reviewed_at,
+      dailyUpdateSent: row.daily_update_sent,
+      notes: row.notes || "",
+      createdBy: row.created_by || undefined,
+      updatedBy: row.updated_by || undefined,
+      createdAt: row.created_at,
+      updatedAt: row.updated_at,
+    };
+  }
+
+  private static async getSupabaseRecords(): Promise<AttendanceRecord[]> {
+    const supabase = this.getSupabaseClient();
+    const { data, error } = await supabase
+      .from("attendance")
+      .select("*, employees(id, user_id, employee_id, first_name, last_name, department)")
+      .order("attendance_date", { ascending: false });
+
+    if (error) {
+      throw new Error(`Failed to load attendance records: ${error.message}`);
+    }
+
+    return (data || []).map((row: any) => this.mapSupabaseRecord(row));
+  }
+
+  private static async getAttendanceEmployee(
+    userId: string,
+    employeeCode: string
+  ): Promise<{ id: string; userId: string | null }> {
+    const supabase = this.getSupabaseClient();
+    const { data, error } = await supabase
+      .from("employees")
+      .select("id, user_id")
+      .eq("user_id", userId)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error(`Failed to find employee attendance profile: ${error.message}`);
+    }
+    if (data) return { id: data.id, userId: data.user_id };
+
+    const { data: employee, error: employeeError } = await supabase
+      .from("employees")
+      .select("id, user_id")
+      .eq("employee_id", employeeCode)
+      .maybeSingle();
+
+    if (employeeError) {
+      throw new Error(`Failed to find employee attendance profile: ${employeeError.message}`);
+    }
+    if (!employee) {
+      throw new Error(`No employee record found for ${employeeCode}.`);
+    }
+
+    return { id: employee.id, userId: employee.user_id };
+  }
+
+  private static async saveSupabaseRecord(
+    record: AttendanceRecord
+  ): Promise<AttendanceRecord> {
+    const supabase = this.getSupabaseClient();
+    const payload: Record<string, unknown> = {
+      employee_id: record.employeeId,
+      attendance_date: record.attendanceDate,
+      mode: record.mode,
+      login_time: record.loginTime,
+      logout_time: record.logoutTime,
+      submitted_login_time: record.submittedLoginTime,
+      submitted_logout_time: record.submittedLogoutTime,
+      login_approval_status: record.loginApprovalStatus,
+      logout_approval_status: record.logoutApprovalStatus,
+      login_reviewed_by: record.loginReviewedBy || null,
+      login_reviewed_at: record.loginReviewedAt || null,
+      login_rejection_reason: record.loginRejectionReason || null,
+      logout_reviewed_by: record.logoutReviewedBy || null,
+      logout_reviewed_at: record.logoutReviewedAt || null,
+      logout_rejection_reason: record.logoutRejectionReason || null,
+      time_approval_status: record.timeApprovalStatus,
+      rejection_reason: record.rejectionReason || null,
+      reviewed_at: record.reviewedAt || null,
+      daily_update_sent: record.dailyUpdateSent,
+      notes: record.notes,
+    };
+
+    if (/^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(record.id)) {
+      payload.id = record.id;
+    }
+
+    const { data, error } = await supabase
+      .from("attendance")
+      .upsert(payload, { onConflict: "employee_id,attendance_date" })
+      .select("*, employees(id, user_id, employee_id, first_name, last_name, department)")
+      .single();
+
+    if (error || !data) {
+      throw new Error(`Failed to save attendance record: ${error?.message || "No record returned."}`);
+    }
+
+    return this.mapSupabaseRecord(data);
+  }
+
   private static getStoredRecords(): AttendanceRecord[] {
     if (typeof window === "undefined") {
       return [];
@@ -173,7 +314,9 @@ export class AttendanceService {
     date?: string;
     employeeId?: string;
   }): Promise<AttendanceRecord[]> {
-    let records = this.getStoredRecords();
+    let records = this.isSupabaseConfigured()
+      ? await this.getSupabaseRecords()
+      : this.getStoredRecords();
 
     if (filter) {
       if (filter.employeeId) {
@@ -218,12 +361,17 @@ export class AttendanceService {
   ): Promise<AttendanceRecord> {
     const isLoginSub = input.submitType === "login" || (!!input.loginTime && !input.logoutTime);
     const isLogoutSub = input.submitType === "logout" || (!input.loginTime && !!input.logoutTime);
-    const isBothSub = !isLoginSub && !isLogoutSub;
+    const employeeIdentity = this.isSupabaseConfigured()
+      ? await this.getAttendanceEmployee(employeeId, empMeta.code)
+      : null;
+    const attendanceEmployeeId = employeeIdentity?.id || employeeId;
+    const records = this.isSupabaseConfigured()
+      ? await this.getAttendanceRecords({ employeeId: attendanceEmployeeId })
+      : this.getStoredRecords();
 
-    const records = this.getStoredRecords();
     const existingIndex = records.findIndex(
       (r) =>
-        (r.employeeId === employeeId || r.empCode === empMeta.code) &&
+        (r.employeeId === attendanceEmployeeId || r.empCode === empMeta.code) &&
         r.attendanceDate === input.attendanceDate
     );
 
@@ -289,6 +437,7 @@ export class AttendanceService {
 
       const updated: AttendanceRecord = {
         ...existing,
+        employeeUserId: existing.employeeUserId || employeeIdentity?.userId || undefined,
         mode: input.mode || existing.mode,
         submittedLoginTime: newSubmittedLogin,
         submittedLogoutTime: newSubmittedLogout,
@@ -309,6 +458,9 @@ export class AttendanceService {
       };
 
       records[existingIndex] = updated;
+      if (this.isSupabaseConfigured()) {
+        return this.saveSupabaseRecord(updated);
+      }
       this.saveStoredRecords(records);
       return updated;
     }
@@ -319,7 +471,8 @@ export class AttendanceService {
 
     const newRecord: AttendanceRecord = {
       id: crypto.randomUUID ? crypto.randomUUID() : `att-${Date.now()}`,
-      employeeId,
+      employeeId: attendanceEmployeeId,
+      employeeUserId: employeeIdentity?.userId || undefined,
       empCode: empMeta.code,
       employeeName: empMeta.name,
       department: empMeta.dept,
@@ -340,6 +493,9 @@ export class AttendanceService {
     };
 
     records.unshift(newRecord);
+    if (this.isSupabaseConfigured()) {
+      return this.saveSupabaseRecord(newRecord);
+    }
     this.saveStoredRecords(records);
     return newRecord;
   }
@@ -383,7 +539,9 @@ export class AttendanceService {
       throw new Error("Access Denied: Only HR / Admin can judge and approve attendance times.");
     }
 
-    const records = this.getStoredRecords();
+    const records = this.isSupabaseConfigured()
+      ? await this.getAttendanceRecords()
+      : this.getStoredRecords();
     const index = records.findIndex((r) => r.id === recordId);
     if (index === -1) {
       throw new Error("Attendance record not found.");
@@ -410,7 +568,7 @@ export class AttendanceService {
         newLoginReason = null;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Verified",
           message: `Your login time (${newLoginTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
           category: "ATTENDANCE",
@@ -423,7 +581,7 @@ export class AttendanceService {
         newLoginReason = rejectionReason || "Login time judged inaccurate / rejected by HR.";
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Rejected",
           message: `Your login time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLoginReason}`,
           category: "ATTENDANCE",
@@ -441,7 +599,7 @@ export class AttendanceService {
         newLogoutReason = null;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Verified",
           message: `Your logout time (${newLogoutTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
           category: "ATTENDANCE",
@@ -454,7 +612,7 @@ export class AttendanceService {
         newLogoutReason = rejectionReason || "Logout time judged inaccurate / rejected by HR.";
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Rejected",
           message: `Your logout time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLogoutReason}`,
           category: "ATTENDANCE",
@@ -499,6 +657,9 @@ export class AttendanceService {
     };
 
     records[index] = updated;
+    if (this.isSupabaseConfigured()) {
+      return this.saveSupabaseRecord(updated);
+    }
     this.saveStoredRecords(records);
     return updated;
   }
@@ -519,7 +680,9 @@ export class AttendanceService {
       throw new Error("Access Denied: Only HR / Admin can reset rejected attendance times.");
     }
 
-    const records = this.getStoredRecords();
+    const records = this.isSupabaseConfigured()
+      ? await this.getAttendanceRecords()
+      : this.getStoredRecords();
     const index = records.findIndex((r) => r.id === recordId);
     if (index === -1) {
       throw new Error("Attendance record not found.");
@@ -553,7 +716,7 @@ export class AttendanceService {
         newLoginReviewedAt = nowIso;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Corrected by HR",
           message: `Your rejected login time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
           category: "ATTENDANCE",
@@ -569,7 +732,7 @@ export class AttendanceService {
         newLoginReviewedAt = null;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Login Time Reset",
           message: `Your rejected login time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your login time.`,
           category: "ATTENDANCE",
@@ -589,7 +752,7 @@ export class AttendanceService {
         newLogoutReviewedAt = nowIso;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Corrected by HR",
           message: `Your rejected logout time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
           category: "ATTENDANCE",
@@ -605,7 +768,7 @@ export class AttendanceService {
         newLogoutReviewedAt = null;
 
         NotificationService.addNotification({
-          recipientId: record.employeeId,
+          recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Logout Time Reset",
           message: `Your rejected logout time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your logout time.`,
           category: "ATTENDANCE",
@@ -654,6 +817,9 @@ export class AttendanceService {
     };
 
     records[index] = updated;
+    if (this.isSupabaseConfigured()) {
+      return this.saveSupabaseRecord(updated);
+    }
     this.saveStoredRecords(records);
     return updated;
   }
@@ -664,7 +830,7 @@ export class AttendanceService {
   public static async createAttendance(
     input: CreateAttendanceInput,
     userRole: string,
-    staffMeta?: { code: string; name: string; dept: string }
+    staffMeta?: { code: string; name: string; dept: string; userId?: string | null }
   ): Promise<AttendanceRecord> {
     if (userRole !== "ADMIN / HR") {
       throw new Error("Access Denied: Only HR / Admin can create attendance records directly.");
@@ -675,7 +841,9 @@ export class AttendanceService {
       throw new Error(validation.error);
     }
 
-    const records = this.getStoredRecords();
+    const records = this.isSupabaseConfigured()
+      ? await this.getAttendanceRecords()
+      : this.getStoredRecords();
     const exists = records.some(
       (r) => r.employeeId === input.employeeId && r.attendanceDate === input.attendanceDate
     );
@@ -692,6 +860,7 @@ export class AttendanceService {
     const newRecord: AttendanceRecord = {
       id: crypto.randomUUID ? crypto.randomUUID() : `att-${Date.now()}`,
       employeeId: input.employeeId,
+      employeeUserId: staffMeta?.userId ?? undefined,
       empCode: staffMeta?.code || "G3D-EMP-001",
       employeeName: staffMeta?.name || "Employee",
       department: staffMeta?.dept || "Metal 3D Printing (DMLS)",
@@ -712,6 +881,9 @@ export class AttendanceService {
     };
 
     records.unshift(newRecord);
+    if (this.isSupabaseConfigured()) {
+      return this.saveSupabaseRecord(newRecord);
+    }
     this.saveStoredRecords(records);
     return newRecord;
   }
@@ -728,7 +900,9 @@ export class AttendanceService {
       throw new Error("Access Denied: Only HR / Admin can modify attendance records.");
     }
 
-    const records = this.getStoredRecords();
+    const records = this.isSupabaseConfigured()
+      ? await this.getAttendanceRecords()
+      : this.getStoredRecords();
     const index = records.findIndex((r) => r.id === id);
     if (index === -1) {
       throw new Error("Attendance record not found.");
@@ -781,6 +955,9 @@ export class AttendanceService {
     };
 
     records[index] = updated;
+    if (this.isSupabaseConfigured()) {
+      return this.saveSupabaseRecord(updated);
+    }
     this.saveStoredRecords(records);
     return updated;
   }
@@ -791,6 +968,17 @@ export class AttendanceService {
   public static async deleteAttendance(id: string, userRole: string): Promise<void> {
     if (userRole !== "ADMIN / HR") {
       throw new Error("Access Denied: Only HR / Admin can delete attendance records.");
+    }
+
+    if (this.isSupabaseConfigured()) {
+      const { error } = await this.getSupabaseClient()
+        .from("attendance")
+        .delete()
+        .eq("id", id);
+      if (error) {
+        throw new Error(`Failed to delete attendance record: ${error.message}`);
+      }
+      return;
     }
 
     let records = this.getStoredRecords();

@@ -24,14 +24,12 @@ interface EmployeeDocumentOnboardingModalProps {
   user: UserProfile;
   isOpen: boolean;
   onComplete: () => void;
-  isMandatory?: boolean;
 }
 
 export function EmployeeDocumentOnboardingModal({
   user,
   isOpen,
   onComplete,
-  isMandatory = false,
 }: EmployeeDocumentOnboardingModalProps) {
   // Document Files
   const [nocFile, setNocFile] = React.useState<UploadedFileRecord | null>(null);
@@ -218,14 +216,15 @@ export function EmployeeDocumentOnboardingModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">
       <div className="w-full max-w-3xl rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl relative space-y-6 my-8 max-h-[92vh] overflow-y-auto">
         {/* Dismiss / Close Button */}
-        {!isMandatory && <button
+        <button
           onClick={onComplete}
           type="button"
           className="absolute top-5 right-5 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           title="Dismiss / Review Later"
+          aria-label="Close onboarding"
         >
           <X className="h-4 w-4" />
-        </button>}
+        </button>
 
         {/* Header */}
         <div className="flex items-start gap-4 border-b border-border pb-5">

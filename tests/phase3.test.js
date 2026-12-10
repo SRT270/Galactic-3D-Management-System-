@@ -49,6 +49,8 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "010_attendance_approval_and_leave_rescind.sql",
       "011_separate_login_logout_approval.sql",
       "012_create_employee_onboarding_documents.sql",
+      "013_attendance_employee_submission_policy.sql",
+      "014_audit_attendance_trigger_security_definer.sql",
     ];
 
     for (const file of migrations) {
@@ -117,5 +119,25 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.ok(rlsSql.includes("Only HR/Admin can update attendance records"), "Update policy exists");
     assert.ok(rlsSql.includes("Only HR/Admin can delete attendance records"), "Delete policy exists");
     assert.ok(rlsSql.includes("Attendance viewable by authenticated users"), "Read-only employee policy exists");
+  });
+
+  await t.test("RLS migration 013 allows the second attendance punch after first approval", () => {
+    const policySql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/013_attendance_employee_submission_policy.sql"),
+      "utf8"
+    );
+    assert.ok(policySql.includes("logout_approval_status = 'NOT_SUBMITTED'"));
+    assert.ok(policySql.includes("login_approval_status = 'NOT_SUBMITTED'"));
+    assert.ok(policySql.includes("time_approval_status = 'PENDING'"));
+  });
+
+  await t.test("RLS migration 014 lets the attendance audit trigger write without exposing audit inserts", () => {
+    const auditSql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/014_audit_attendance_trigger_security_definer.sql"),
+      "utf8"
+    );
+    assert.ok(auditSql.includes("SECURITY DEFINER"));
+    assert.ok(auditSql.includes("SET search_path = pg_catalog, public"));
+    assert.ok(auditSql.includes("INSERT INTO public.audit_logs"));
   });
 });
