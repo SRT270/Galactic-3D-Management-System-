@@ -28,31 +28,47 @@ export default function MyDayPage() {
   const { user } = useAuth();
   const [todayRecord, setTodayRecord] = React.useState<AttendanceRecord | null>(null);
   const [myTasks, setMyTasks] = React.useState<TaskItem[]>([]);
+  const [tasksLoading, setTasksLoading] = React.useState(true);
+  const [tasksError, setTasksError] = React.useState("");
   const [showSubmitModal, setShowSubmitModal] = React.useState(false);
   const todayStr = React.useMemo(() => new Date().toISOString().split("T")[0], []);
+  const activeTasks = React.useMemo(
+    () => myTasks.filter((task) => task.status !== "COMPLETED"),
+    [myTasks]
+  );
+  const highPriorityTasks = React.useMemo(
+    () => activeTasks.filter((task) => task.priority === "HIGH"),
+    [activeTasks]
+  );
 
   const loadTodayAttendance = React.useCallback(async () => {
     if (!user) return;
+    setTasksLoading(true);
+    setTasksError("");
     try {
       const [records, allTasks] = await Promise.all([
         AttendanceService.getAttendanceRecords({ date: todayStr }),
-        TaskService.getTasks(user.department),
+        TaskService.getTasks(),
       ]);
       const match = records.find(
         (r) => r.employeeId === user.id || r.empCode === user.employeeId
       );
-      if (match) {
-        setTodayRecord(match);
-      }
+      setTodayRecord(match || null);
       setMyTasks(
         allTasks.filter(
           (t) =>
+            t.assigneeId === user.id ||
             t.assigneeId === user.employeeId ||
-            t.assigneeName.toLowerCase() === user.fullName.toLowerCase() ||
-            t.department === user.department
+            t.assigneeName.toLowerCase() === user.fullName.toLowerCase()
         )
       );
-    } catch {}
+    } catch (error) {
+      setTasksError(
+        error instanceof Error ? error.message : "Failed to load your assigned tasks."
+      );
+    } finally {
+      setTasksLoading(false);
+    }
   }, [user, todayStr]);
 
   React.useEffect(() => {
@@ -196,15 +212,31 @@ export default function MyDayPage() {
               Assigned Deliverables
             </span>
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-blue-500/10 text-blue-500 border border-blue-500/20">
-              2 Active Tasks
+              {tasksLoading ? "Loading" : `${activeTasks.length} Active`}
             </span>
           </div>
           <div className="space-y-1">
-            <p className="text-3xl font-bold font-mono text-foreground">1 High Priority</p>
-            <p className="text-xs text-muted-foreground">EOS titanium build parameters validation</p>
+            <p className="text-3xl font-bold font-mono text-foreground">
+              {tasksLoading ? "—" : `${highPriorityTasks.length} High Priority`}
+            </p>
+            {tasksError ? (
+              <p role="alert" className="text-xs text-destructive">{tasksError}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                {tasksLoading
+                  ? "Loading your assigned tasks..."
+                  : highPriorityTasks[0]?.title ||
+                    activeTasks[0]?.title ||
+                    "No active tasks assigned."}
+              </p>
+            )}
           </div>
           <div className="pt-2 border-t border-border flex items-center justify-between text-xs">
-            <span className="text-muted-foreground">Sprint cycle Nov 2026</span>
+            <span className="text-muted-foreground">
+              {tasksLoading
+                ? " "
+                : `${myTasks.filter((task) => task.status === "COMPLETED").length} completed`}
+            </span>
             <Link href="/tasks" className="font-semibold text-primary hover:underline">
               Open Board &rarr;
             </Link>
@@ -247,7 +279,15 @@ export default function MyDayPage() {
         </div>
 
         <div className="space-y-3 text-xs">
-          {myTasks.length === 0 ? (
+          {tasksLoading ? (
+            <div className="p-8 text-center text-xs text-muted-foreground">
+              Loading your assigned tasks...
+            </div>
+          ) : tasksError ? (
+            <div role="alert" className="p-4 rounded-xl border border-destructive/30 bg-destructive/10 text-sm text-destructive">
+              {tasksError}
+            </div>
+          ) : myTasks.length === 0 ? (
             <div className="p-8 rounded-2xl border border-dashed border-border bg-muted/20 text-center space-y-1.5">
               <CheckSquare className="h-5 w-5 text-muted-foreground mx-auto" />
               <p className="text-xs font-semibold text-foreground">No active tasks assigned yet</p>
