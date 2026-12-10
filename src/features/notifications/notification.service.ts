@@ -153,17 +153,27 @@ export class NotificationService {
   }): Promise<void> {
     if (!this.isSupabaseConfigured()) {
       const items = this.getStored();
-      items.unshift({
-        id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        recipientId: input.recipientId,
-        title: input.title,
-        message: input.message,
-        category: input.category,
-        link: input.link,
-        isRead: false,
-        createdAt: new Date().toISOString(),
-        timeAgo: "Just now",
-      });
+      const recipients =
+        input.recipientId === "ALL"
+          ? ["ALL"]
+          : input.recipientId === "HR_ADMIN"
+          ? ["HR_ADMIN"]
+          : input.category === "SYSTEM"
+          ? [input.recipientId, "HR_ADMIN"]
+          : [input.recipientId];
+      items.unshift(
+        ...recipients.map((recipientId) => ({
+          id: `notif-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          recipientId,
+          title: input.title,
+          message: input.message,
+          category: input.category,
+          link: input.link,
+          isRead: false,
+          createdAt: new Date().toISOString(),
+          timeAgo: "Just now",
+        }))
+      );
       this.saveStored(items);
       return;
     }
@@ -171,7 +181,16 @@ export class NotificationService {
     const supabase = this.getSupabaseClient();
     await this.getSignedInUser();
     let recipientIds: string[];
-    if (input.recipientId === "HR_ADMIN") {
+    if (input.recipientId === "ALL") {
+      const { data, error } = await supabase.from("profiles").select("id");
+      if (error) {
+        throw new Error(`Failed to find notification recipients: ${error.message}`);
+      }
+      recipientIds = (data || []).map((profile: { id: string }) => profile.id);
+      if (recipientIds.length === 0) {
+        throw new Error("No profiles are configured to receive this system-wide alert.");
+      }
+    } else if (input.recipientId === "HR_ADMIN" || input.category === "SYSTEM") {
       const { data, error } = await supabase
         .from("profiles")
         .select("id")
@@ -183,12 +202,15 @@ export class NotificationService {
       if (recipientIds.length === 0) {
         throw new Error("No HR/Admin profiles are configured to receive this alert.");
       }
+      if (input.recipientId !== "HR_ADMIN") {
+        recipientIds.push(input.recipientId);
+      }
     } else {
       recipientIds = [input.recipientId];
     }
 
     const { error } = await supabase.from("notifications").insert(
-      recipientIds.map((recipientId) => ({
+      [...new Set(recipientIds)].map((recipientId) => ({
         recipient_id: recipientId,
         title: input.title,
         message: input.message,

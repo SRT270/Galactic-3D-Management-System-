@@ -170,17 +170,18 @@ export class EmployeeDocumentsService {
       }
     }
 
-    // Automatically notify HR/Admin of document submission so HR receives them immediately
-    try {
-      await NotificationService.addNotification({
-        recipientId: "HR_ADMIN",
-        title: "New Employee Documents Received",
-        message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted mandatory onboarding documents (NOC, Aadhar, PAN, Bank Details) for HR review and offer letter input.`,
-        category: "ONBOARDING",
-        link: "/employees",
-      });
-    } catch (e) {
-      console.warn("Failed to notify HR of submitted documents:", e);
+    if (!this.isSupabaseConfigured()) {
+      try {
+        await NotificationService.addNotification({
+          recipientId: "HR_ADMIN",
+          title: "New Employee Documents Received",
+          message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted mandatory onboarding documents (NOC, Aadhar, PAN, Bank Details) for HR review and offer letter input.`,
+          category: "ONBOARDING",
+          link: "/employees",
+        });
+      } catch (e) {
+        console.warn("Failed to notify HR of submitted documents:", e);
+      }
     }
 
     return completedRecord;

@@ -56,6 +56,8 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "017_persist_notifications.sql",
       "018_shared_dashboard_attendance_summary.sql",
       "019_share_tasks_across_users.sql",
+      "020_notify_hr_on_attendance_submission.sql",
+      "021_notify_admins_of_employee_activity.sql",
     ];
 
     for (const file of migrations) {
@@ -191,5 +193,46 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.select\("\*"\)/);
     assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.insert\(/);
     assert.match(taskService, /\.from\("tasks"\)[\s\S]*\.update\(/);
+  });
+
+  await t.test("Attendance submissions create transactional HR notifications", () => {
+    const migration = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/020_notify_hr_on_attendance_submission.sql"),
+      "utf8"
+    );
+    const attendanceService = fs.readFileSync(
+      path.join(process.cwd(), "src/features/attendance/attendance.service.ts"),
+      "utf8"
+    );
+
+    assert.match(migration, /SECURITY DEFINER/i);
+    assert.match(migration, /submitted_logout_time IS DISTINCT FROM OLD\.submitted_logout_time/i);
+    assert.match(migration, /WHERE p\.role = 'ADMIN'/i);
+    assert.match(migration, /AFTER INSERT OR UPDATE\s+ON public\.attendance/i);
+    assert.match(migration, /No administrator profiles are configured to receive attendance notifications/i);
+    const supabaseUpdateBranch = attendanceService
+      .split("const saved = await this.saveSupabaseRecord(updated);")[1]
+      ?.split("this.saveStoredRecords(records);")[0];
+    assert.ok(supabaseUpdateBranch, "Supabase attendance update path exists");
+    assert.doesNotMatch(supabaseUpdateBranch, /notifyHrOfAttendanceSubmission/);
+  });
+
+  await t.test("Employee leave, task, and onboarding activity notifies every admin", () => {
+    const migration = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/021_notify_admins_of_employee_activity.sql"),
+      "utf8"
+    );
+    const notificationService = fs.readFileSync(
+      path.join(process.cwd(), "src/features/notifications/notification.service.ts"),
+      "utf8"
+    );
+
+    assert.match(migration, /notify_admins_of_leave_activity/);
+    assert.match(migration, /notify_admins_of_task_activity/);
+    assert.match(migration, /notify_admins_of_onboarding_documents/);
+    assert.match(migration, /FROM public\.profiles AS p\s+WHERE p\.role = 'ADMIN'/i);
+    assert.match(migration, /No administrator profiles are configured to receive notifications/i);
+    assert.match(notificationService, /input\.recipientId === "ALL"/);
+    assert.match(notificationService, /input\.category === "SYSTEM"/);
   });
 });

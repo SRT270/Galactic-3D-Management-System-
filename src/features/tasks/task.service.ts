@@ -199,7 +199,7 @@ export class TaskService {
       this.saveStored(list);
     }
 
-    if (actor?.role === "EMPLOYEE") {
+    if (actor?.role === "EMPLOYEE" && !this.isSupabaseConfigured()) {
       this.notify({
         recipientId: "HR_ADMIN",
         title: "New Task Created",
@@ -260,7 +260,7 @@ export class TaskService {
       updatedTask = list[index];
     }
 
-    if (actor?.role === "EMPLOYEE") {
+    if (actor?.role === "EMPLOYEE" && !this.isSupabaseConfigured()) {
       this.notify({
         recipientId: "HR_ADMIN",
         title: "Task Status Updated",

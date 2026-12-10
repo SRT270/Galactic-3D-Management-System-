@@ -282,17 +282,18 @@ export class LeaveService {
       this.saveStored(list);
     }
 
-    // Notify ONLY HR/Admin of new leave application (not all employees)
-    try {
-      await NotificationService.addNotification({
-        recipientId: "HR_ADMIN",
-        title: "New Leave Application",
-        message: `${input.employeeName} (${input.empCode}) applied for ${daysCount} day(s) of ${input.leaveType} leave starting ${input.startDate}.`,
-        category: "LEAVE",
-        link: "/leave",
-      });
-    } catch (error) {
-      console.error("Failed to notify HR about new leave application:", error);
+    if (!this.isSupabaseConfigured()) {
+      try {
+        await NotificationService.addNotification({
+          recipientId: "HR_ADMIN",
+          title: "New Leave Application",
+          message: `${input.employeeName} (${input.empCode}) applied for ${daysCount} day(s) of ${input.leaveType} leave starting ${input.startDate}.`,
+          category: "LEAVE",
+          link: "/leave",
+        });
+      } catch (error) {
+        console.error("Failed to notify HR about new leave application:", error);
+      }
     }
 
     return newRequest;

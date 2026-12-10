@@ -570,9 +570,6 @@ export class AttendanceService {
       records[existingIndex] = updated;
       if (this.isSupabaseConfigured()) {
         const saved = await this.saveSupabaseRecord(updated);
-        if (userRole === "EMPLOYEE") {
-          this.notifyHrOfAttendanceSubmission(saved, isLoginSub, isLogoutSub);
-        }
         return saved;
       }
       this.saveStoredRecords(records);
@@ -612,9 +609,6 @@ export class AttendanceService {
     records.unshift(newRecord);
     if (this.isSupabaseConfigured()) {
       const saved = await this.saveSupabaseRecord(newRecord);
-      if (userRole === "EMPLOYEE") {
-        this.notifyHrOfAttendanceSubmission(saved, isLoginSub, isLogoutSub);
-      }
       return saved;
     }
     this.saveStoredRecords(records);
