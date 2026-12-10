@@ -214,39 +214,44 @@ export function EmployeeDocumentOnboardingModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-fade-in overflow-y-auto">
-      <div className="w-full max-w-3xl rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl relative space-y-6 my-8 max-h-[92vh] overflow-y-auto">
-        {/* Dismiss / Close Button */}
-        <button
-          onClick={onComplete}
-          type="button"
-          className="absolute top-5 right-5 p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          title="Dismiss / Review Later"
-          aria-label="Close onboarding"
-        >
-          <X className="h-4 w-4" />
-        </button>
-
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="employee-onboarding-title"
+        className="w-full max-w-3xl rounded-3xl border border-border bg-card p-6 sm:p-8 shadow-2xl relative space-y-6 my-8 max-h-[92vh] overflow-y-auto"
+      >
         {/* Header */}
-        <div className="flex items-start gap-4 border-b border-border pb-5">
-          <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
-                First-Time Sign-In Compliance
-              </span>
-              <span className="text-[11px] font-mono font-bold text-muted-foreground">
-                {user.employeeId}
-              </span>
+        <div className="flex items-start justify-between gap-4 border-b border-border pb-5">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary border border-primary/20 flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-6 w-6" />
             </div>
-            <h1 className="text-xl font-bold text-foreground mt-1">
-              Mandatory Onboarding Document Verification
-            </h1>
-            <p className="text-xs text-muted-foreground mt-0.5">
-              Welcome, <strong className="text-foreground">{user.fullName}</strong>. Upload your Aadhar, PAN, and bank documents with their details to complete onboarding. NOC is optional and can be uploaded later.
-            </p>
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 uppercase tracking-wider">
+                  First-Time Sign-In Compliance
+                </span>
+                <span className="text-[11px] font-mono font-bold text-muted-foreground">
+                  {user.employeeId}
+                </span>
+              </div>
+              <h1 id="employee-onboarding-title" className="text-xl font-bold text-foreground mt-1">
+                Mandatory Onboarding Document Verification
+              </h1>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Welcome, <strong className="text-foreground">{user.fullName}</strong>. Upload your Aadhar, PAN, and bank documents with their details to complete onboarding. NOC is optional and can be uploaded later.
+              </p>
+            </div>
           </div>
+          <button
+            type="button"
+            onClick={onComplete}
+            className="shrink-0 rounded-xl p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            title="Close and continue later"
+            aria-label="Close onboarding and continue later"
+          >
+            <X className="h-5 w-5" />
+          </button>
         </div>
 
         {loadingExisting && (
