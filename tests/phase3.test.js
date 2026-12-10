@@ -49,6 +49,11 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "010_attendance_approval_and_leave_rescind.sql",
       "011_separate_login_logout_approval.sql",
       "012_create_employee_onboarding_documents.sql",
+      "013_attendance_employee_submission_policy.sql",
+      "014_audit_attendance_trigger_security_definer.sql",
+      "015_attendance_read_visibility_policy.sql",
+      "016_shared_leave_request_persistence.sql",
+      "017_persist_notifications.sql",
     ];
 
     for (const file of migrations) {
@@ -117,5 +122,36 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.ok(rlsSql.includes("Only HR/Admin can update attendance records"), "Update policy exists");
     assert.ok(rlsSql.includes("Only HR/Admin can delete attendance records"), "Delete policy exists");
     assert.ok(rlsSql.includes("Attendance viewable by authenticated users"), "Read-only employee policy exists");
+  });
+
+  await t.test("Migrations 013-017 support shared employee attendance, leave, and notifications", () => {
+    const migration = (name) =>
+      fs.readFileSync(path.join(process.cwd(), "supabase/migrations", name), "utf8");
+
+    assert.match(
+      migration("013_attendance_employee_submission_policy.sql"),
+      /auth\.uid\(\)/,
+      "Employee attendance updates are scoped to the signed-in user"
+    );
+    assert.match(
+      migration("014_audit_attendance_trigger_security_definer.sql"),
+      /SECURITY DEFINER/i,
+      "Attendance audit writes bypass caller RLS safely"
+    );
+    assert.match(
+      migration("015_attendance_read_visibility_policy.sql"),
+      /auth_is_admin\(\)/,
+      "Attendance reads are available to admins"
+    );
+    assert.match(
+      migration("016_shared_leave_request_persistence.sql"),
+      /legacy_id/,
+      "Leave migration supports idempotent browser-data import"
+    );
+    assert.match(
+      migration("017_persist_notifications.sql"),
+      /legacy_id/,
+      "Notification migration supports idempotent browser-data import"
+    );
   });
 });

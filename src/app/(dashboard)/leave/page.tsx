@@ -28,6 +28,7 @@ export default function LeavePage() {
 
   const [requests, setRequests] = React.useState<LeaveRequest[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [loadError, setLoadError] = React.useState("");
   const [showApplyModal, setShowApplyModal] = React.useState(false);
   const [activeTab, setActiveTab] = React.useState<"my-leaves" | "all-leaves">(
     isAdmin ? "all-leaves" : "my-leaves"
@@ -57,9 +58,14 @@ export default function LeavePage() {
 
   const loadRequests = async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const data = await LeaveService.getLeaveRequests();
       setRequests(data);
+    } catch (error) {
+      setLoadError(
+        error instanceof Error ? error.message : "Failed to load leave requests."
+      );
     } finally {
       setLoading(false);
     }
@@ -68,6 +74,10 @@ export default function LeavePage() {
   React.useEffect(() => {
     loadRequests();
   }, [user]);
+
+  React.useEffect(() => {
+    if (isAdmin) setActiveTab("all-leaves");
+  }, [isAdmin]);
 
   const handleApply = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,7 +213,8 @@ export default function LeavePage() {
       id,
       status,
       user?.fullName || "HR Admin",
-      note || undefined
+      note || undefined,
+      user?.id
     );
     setRequests((prev) => prev.map((r) => (r.id === id ? updated : r)));
   };
@@ -282,6 +293,15 @@ export default function LeavePage() {
 
   return (
     <div className="space-y-6">
+      {loadError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          {loadError}
+        </div>
+      )}
+
       {/* Top Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-3xl border border-border bg-card p-6 shadow-sm">
         <div className="flex items-center gap-3.5">

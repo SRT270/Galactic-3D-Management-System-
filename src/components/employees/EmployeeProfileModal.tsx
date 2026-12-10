@@ -44,21 +44,34 @@ export function EmployeeProfileModal({
   canDelete = false,
 }: EmployeeProfileModalProps) {
   const [documents, setDocuments] = React.useState<any>(null);
+  const [documentsLoading, setDocumentsLoading] = React.useState(false);
+  const [documentsError, setDocumentsError] = React.useState("");
   const [previewDoc, setPreviewDoc] = React.useState<{ name: string; url: string; type: string } | null>(null);
 
   React.useEffect(() => {
     let isCurrent = true;
     if (isOpen && employee) {
       setDocuments(null);
+      setDocumentsError("");
+      setDocumentsLoading(true);
       EmployeeDocumentsService.getEmployeeDocuments(employee.employeeId)
         .then((docs) => {
           if (isCurrent) setDocuments(docs);
         })
         .catch((error) => {
           console.error("Failed to load employee onboarding documents:", error);
+          if (isCurrent) {
+            setDocumentsError(
+              error instanceof Error ? error.message : "Failed to load onboarding documents."
+            );
+          }
+        })
+        .finally(() => {
+          if (isCurrent) setDocumentsLoading(false);
         });
-    } else if (!employee) {
-      setDocuments(null);
+    } else {
+      setDocumentsLoading(false);
+      if (!employee) setDocuments(null);
     }
     return () => {
       isCurrent = false;

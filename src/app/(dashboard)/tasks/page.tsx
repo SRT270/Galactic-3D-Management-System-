@@ -59,7 +59,11 @@ export default function TasksPage() {
   }, []);
 
   const handleStatusChange = async (id: string, newStatus: TaskStatus) => {
-    const updated = await TaskService.updateTaskStatus(id, newStatus);
+    const updated = await TaskService.updateTaskStatus(
+      id,
+      newStatus,
+      user ? { id: user.id, role: user.role } : undefined
+    );
     setTasks((prev) => prev.map((t) => (t.id === id ? updated : t)));
   };
 
@@ -80,10 +84,10 @@ export default function TasksPage() {
       priority,
       department,
       assigneeName,
-      assigneeId: user?.employeeId,
+      assigneeId: user?.id,
       members,
       dueDate,
-    });
+    }, user ? { id: user.id, role: user.role } : undefined);
 
     setTasks((prev) => [created, ...prev]);
     setShowAddModal(false);
