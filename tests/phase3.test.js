@@ -54,6 +54,7 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "015_attendance_read_visibility_policy.sql",
       "016_shared_leave_request_persistence.sql",
       "017_persist_notifications.sql",
+      "018_shared_dashboard_attendance_summary.sql",
     ];
 
     for (const file of migrations) {
@@ -153,5 +154,23 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       /legacy_id/,
       "Notification migration supports idempotent browser-data import"
     );
+  });
+
+  await t.test("Dashboard attendance is shared through an aggregate without widening row access", () => {
+    const migration = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/018_shared_dashboard_attendance_summary.sql"),
+      "utf8"
+    );
+    const attendancePolicy = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/015_attendance_read_visibility_policy.sql"),
+      "utf8"
+    );
+
+    assert.match(migration, /SECURITY DEFINER/i);
+    assert.match(migration, /GRANT EXECUTE[\s\S]*TO authenticated/i);
+    assert.match(migration, /office_count[\s\S]*wfh_count[\s\S]*leave_count/i);
+    assert.doesNotMatch(migration, /login_time|logout_time|employee_name/i);
+    assert.match(migration, /NOTIFY pgrst, 'reload schema'/i);
+    assert.match(attendancePolicy, /employee_id IN[\s\S]*WHERE user_id = auth\.uid\(\)/i);
   });
 });

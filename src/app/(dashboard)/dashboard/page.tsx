@@ -22,57 +22,70 @@ import { useAuth } from "@/features/auth/auth-context";
 import { EmployeeService } from "@/features/employees/employee.service";
 import { AttendanceService } from "@/features/attendance/attendance.service";
 import { LeaveService } from "@/features/leave/leave.service";
-import { computeAttendanceSummary } from "@/features/attendance/attendance.utils";
+import { DashboardAttendanceSummary } from "@/features/attendance/attendance.service";
 import { Employee } from "@/features/employees/employee.types";
 import { AttendanceRecord } from "@/features/attendance/attendance.types";
 
 export default function DashboardPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === "ADMIN / HR";
 
   const [employees, setEmployees] = React.useState<Employee[]>([]);
   const [attendance, setAttendance] = React.useState<AttendanceRecord[]>([]);
   const [loading, setLoading] = React.useState(true);
+  const [dashboardError, setDashboardError] = React.useState("");
+  const [summary, setSummary] = React.useState<DashboardAttendanceSummary>({
+    officeCount: 0,
+    wfhCount: 0,
+    leaveCount: 0,
+    departmentBreakdown: [],
+  });
+  const today = React.useMemo(() => new Date().toISOString().split("T")[0], []);
 
   React.useEffect(() => {
     async function loadDashboardData() {
+      setLoading(true);
+      setDashboardError("");
       try {
-        const [empData, attData] = await Promise.all([
+        const [empData, attData, summaryData] = await Promise.all([
           EmployeeService.getEmployees({ status: "active" }),
           AttendanceService.getAttendanceRecords(),
+          AttendanceService.getDashboardAttendanceSummary(today),
         ]);
         setEmployees(empData);
         setAttendance(attData);
+        setSummary(summaryData);
+      } catch (error) {
+        setDashboardError(
+          error instanceof Error ? error.message : "Failed to load dashboard data."
+        );
       } finally {
         setLoading(false);
       }
     }
-    loadDashboardData();
-  }, []);
-
-  // Compute live metrics from actual records
-  const summary = React.useMemo(() => computeAttendanceSummary(attendance), [attendance]);
+    void loadDashboardData();
+  }, [today, user?.id]);
 
   const departmentChartData = React.useMemo(() => {
-    const map: Record<string, { present: number; wfh: number; leave: number }> = {};
-    for (const r of attendance) {
-      if (!map[r.department]) {
-        map[r.department] = { present: 0, wfh: 0, leave: 0 };
-      }
-      if (r.mode === "Office") map[r.department].present++;
-      else if (r.mode === "WFH") map[r.department].wfh++;
-      else if (r.mode === "Leave") map[r.department].leave++;
-    }
-
-    return Object.entries(map).map(([dept, counts]) => ({
-      name: dept.split(" ")[0],
-      fullName: dept,
-      ...counts,
+    return summary.departmentBreakdown.map((department) => ({
+      name: department.department.split(" ")[0],
+      fullName: department.department,
+      present: department.officeCount,
+      wfh: department.wfhCount,
+      leave: department.leaveCount,
     }));
-  }, [attendance]);
+  }, [summary]);
 
   return (
     <div className="space-y-6">
+      {dashboardError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          {dashboardError}
+        </div>
+      )}
+
       {/* Top Banner with Quick Actions */}
       <div className="rounded-3xl border border-border bg-gradient-to-r from-card to-muted/30 p-6 sm:p-8 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
         <div className="space-y-1.5">
@@ -138,7 +151,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-2xl sm:text-3xl font-bold font-mono text-emerald-600 dark:text-emerald-400">
-              {summary.officeCount}
+              {loading ? "—" : summary.officeCount}
             </span>
             <span className="text-[11px] font-mono text-muted-foreground">Bangalore Labs</span>
           </div>
@@ -154,7 +167,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-2xl sm:text-3xl font-bold font-mono text-indigo-500">
-              {summary.wfhCount}
+              {loading ? "—" : summary.wfhCount}
             </span>
             <span className="text-[11px] font-mono text-muted-foreground">Simulation / DfAM</span>
           </div>
@@ -170,7 +183,7 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-baseline justify-between">
             <span className="text-2xl sm:text-3xl font-bold font-mono text-amber-500">
-              {summary.leaveCount}
+              {loading ? "—" : summary.leaveCount}
             </span>
             <span className="text-[11px] font-mono text-muted-foreground">Approved Time Off</span>
           </div>

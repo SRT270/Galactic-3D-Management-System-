@@ -10,6 +10,32 @@ import { calculateWorkingHours } from "./attendance.utils";
 import { validateAttendanceInput } from "./attendance.validation";
 import { NotificationService } from "@/features/notifications/notification.service";
 
+export interface DashboardAttendanceSummary {
+  officeCount: number;
+  wfhCount: number;
+  leaveCount: number;
+  departmentBreakdown: {
+    department: string;
+    officeCount: number;
+    wfhCount: number;
+    leaveCount: number;
+  }[];
+}
+
+function summarizeDepartmentCounts(
+  departmentBreakdown: DashboardAttendanceSummary["departmentBreakdown"]
+): DashboardAttendanceSummary {
+  return departmentBreakdown.reduce<DashboardAttendanceSummary>(
+    (summary, department) => ({
+      officeCount: summary.officeCount + department.officeCount,
+      wfhCount: summary.wfhCount + department.wfhCount,
+      leaveCount: summary.leaveCount + department.leaveCount,
+      departmentBreakdown: [...summary.departmentBreakdown, department],
+    }),
+    { officeCount: 0, wfhCount: 0, leaveCount: 0, departmentBreakdown: [] }
+  );
+}
+
 // Generate realistic seeded records matching the black Excel reference tracker
 function generateSeedAttendance(): AttendanceRecord[] {
   const staff = [
@@ -377,6 +403,57 @@ export class AttendanceService {
     }
 
     return records.sort((a, b) => b.attendanceDate.localeCompare(a.attendanceDate));
+  }
+
+  public static async getDashboardAttendanceSummary(
+    attendanceDate: string
+  ): Promise<DashboardAttendanceSummary> {
+    if (this.isSupabaseConfigured()) {
+      const { data, error } = await this.getSupabaseClient().rpc(
+        "get_dashboard_attendance_summary",
+        { p_attendance_date: attendanceDate }
+      );
+      if (error) {
+        if (error.code === "PGRST202") {
+          throw new Error(
+            "The shared dashboard function is not installed in this Supabase project. Apply supabase/migrations/018_shared_dashboard_attendance_summary.sql, then reload the dashboard."
+          );
+        }
+        throw new Error(`Failed to load workforce dashboard summary: ${error.message}`);
+      }
+
+      const departmentBreakdown = (data || []).map((row: {
+        department: string;
+        office_count: number;
+        wfh_count: number;
+        leave_count: number;
+      }) => ({
+        department: row.department,
+        officeCount: Number(row.office_count),
+        wfhCount: Number(row.wfh_count),
+        leaveCount: Number(row.leave_count),
+      }));
+      return summarizeDepartmentCounts(departmentBreakdown);
+    }
+
+    const records = await this.getAttendanceRecords({ date: attendanceDate });
+    const departmentCounts = new Map<string, DashboardAttendanceSummary["departmentBreakdown"][number]>();
+    for (const record of records) {
+      const department = record.department || "Unassigned";
+      const counts = departmentCounts.get(department) || {
+        department,
+        officeCount: 0,
+        wfhCount: 0,
+        leaveCount: 0,
+      };
+      if (record.mode === "Office") counts.officeCount++;
+      else if (record.mode === "WFH") counts.wfhCount++;
+      else if (record.mode === "Leave") counts.leaveCount++;
+      departmentCounts.set(department, counts);
+    }
+
+    const departmentBreakdown = [...departmentCounts.values()];
+    return summarizeDepartmentCounts(departmentBreakdown);
   }
 
   /**

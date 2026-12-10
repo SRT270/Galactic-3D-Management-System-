@@ -405,5 +405,16 @@ export interface Database {
         };
       };
     };
+    Functions: {
+      get_dashboard_attendance_summary: {
+        Args: { p_attendance_date?: string };
+        Returns: {
+          department: string;
+          office_count: number;
+          wfh_count: number;
+          leave_count: number;
+        }[];
+      };
+    };
   };
 }
