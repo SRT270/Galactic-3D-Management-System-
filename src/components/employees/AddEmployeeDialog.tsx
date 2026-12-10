@@ -174,7 +174,7 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
               </div>
 
               <div className="p-2.5 rounded-xl bg-card border border-border text-[11px] text-muted-foreground">
-                📌 <strong>Next Step for Employee:</strong> The employee can now sign in directly at the Sign In page using their email and default password <span className="font-mono text-primary font-bold">Galactic@3D</span>. As soon as they log in, they will be prompted to upload their mandatory NOC, Aadhar, PAN, and Bank details.
+                📌 <strong>Next Step for Employee:</strong> The employee can sign in using their email and default password <span className="font-mono text-primary font-bold">Galactic@3D</span>. At first sign-in, they must submit Aadhar, PAN, and bank documents with their details. NOC can be uploaded later.
               </div>
             </div>
 
@@ -335,7 +335,7 @@ export function AddEmployeeDialog({ isOpen, onClose, onEmployeeCreated }: AddEmp
 
               {/* Notice */}
               <div className="p-3 rounded-xl bg-muted/60 border border-border text-[11px] text-muted-foreground">
-                🔐 Default login password will be set to: <span className="font-mono text-primary font-bold">Galactic@3D</span>. The employee will directly sign in with this password and will be required to upload their NOC, Aadhar, PAN card, and Bank details as soon as they log in.
+                🔐 Default login password will be set to: <span className="font-mono text-primary font-bold">Galactic@3D</span>. At first sign-in, the employee must submit Aadhar, PAN, and bank documents with their details. NOC may be submitted later.
               </div>
 
               {/* Buttons */}

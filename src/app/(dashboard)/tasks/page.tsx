@@ -41,7 +41,7 @@ export default function TasksPage() {
   const [priority, setPriority] = React.useState<TaskPriority>("MEDIUM");
   const [department, setDepartment] = React.useState<string>(DEPARTMENTS[0]);
   const [dueDate, setDueDate] = React.useState(new Date().toISOString().split("T")[0]);
-  const [assigneeName, setAssigneeName] = React.useState("Preethi");
+  const [assigneeName, setAssigneeName] = React.useState(user?.fullName || "");
   const [members, setMembers] = React.useState("");
 
   const loadTasks = async () => {
@@ -80,6 +80,7 @@ export default function TasksPage() {
       priority,
       department,
       assigneeName,
+      assigneeId: user?.employeeId,
       members,
       dueDate,
     });

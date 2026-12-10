@@ -19,6 +19,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
   const [showLogoutDialog, setShowLogoutDialog] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   const [showDocsModal, setShowDocsModal] = React.useState(false);
+  const [documentStorageError, setDocumentStorageError] = React.useState("");
 
   // Check mandatory document submission for employees upon logging in
   React.useEffect(() => {
@@ -31,10 +32,32 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       user?.email?.toLowerCase().startsWith("admin");
 
     if (user && !isHrOrAdmin && user.role === "EMPLOYEE") {
-      const isComplete = EmployeeDocumentsService.hasCompletedDocuments(user.employeeId);
-      setShowDocsModal(!isComplete);
+      let isCurrent = true;
+      const checkDocuments = async () => {
+        setDocumentStorageError("");
+        try {
+          const isComplete = await EmployeeDocumentsService.hasCompletedDocuments(user.employeeId);
+          if (isCurrent) setShowDocsModal(!isComplete);
+        } catch (error) {
+          console.error("Failed to check employee onboarding documents:", error);
+          if (isCurrent) {
+            setShowDocsModal(false);
+            if (
+              error instanceof Error &&
+              error.message.includes("Supabase onboarding storage is not set up")
+            ) {
+              setDocumentStorageError(error.message);
+            }
+          }
+        }
+      };
+      void checkDocuments();
+      return () => {
+        isCurrent = false;
+      };
     } else {
       setShowDocsModal(false);
+      setDocumentStorageError("");
     }
   }, [user, isDemoMode]);
 
@@ -94,7 +117,21 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
           onLogoutClick={() => setShowLogoutDialog(true)}
         />
         <main className="flex-1 p-4 lg:p-8 overflow-y-auto">
-          <div className="max-w-[1600px] mx-auto animate-fade-in">{children}</div>
+          <div className="max-w-[1600px] mx-auto animate-fade-in">
+            {documentStorageError && (
+              <div
+                role="alert"
+                className="mb-4 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-amber-700 dark:text-amber-400"
+              >
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                <div>
+                  <p className="text-sm font-semibold">Onboarding storage is unavailable</p>
+                  <p className="mt-1 text-xs">{documentStorageError}</p>
+                </div>
+              </div>
+            )}
+            {children}
+          </div>
         </main>
       </div>
 
@@ -159,6 +196,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
         <EmployeeDocumentOnboardingModal
           user={user}
           isOpen={showDocsModal}
+          isMandatory
           onComplete={() => setShowDocsModal(false)}
         />
       )}

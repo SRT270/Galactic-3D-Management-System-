@@ -47,12 +47,15 @@ export default function ProfilePage() {
   const loadProfileData = React.useCallback(async () => {
     if (!user) return;
     setLoading(true);
+    setDocuments(null);
     try {
       const emp = await EmployeeService.getEmployeeById(user.employeeId);
       setEmployee(emp);
 
-      const docs = EmployeeDocumentsService.getEmployeeDocuments(user.employeeId);
+      const docs = await EmployeeDocumentsService.getEmployeeDocuments(user.employeeId);
       setDocuments(docs);
+    } catch (error) {
+      console.error("Failed to load profile data:", error);
     } finally {
       setLoading(false);
     }
@@ -140,7 +143,7 @@ export default function ProfilePage() {
             <div>
               <h4 className="text-xs font-bold">Mandatory Statutory Documents Pending Submission</h4>
               <p className="text-[11px] text-muted-foreground">
-                Your onboarding dossier is missing NOC, Aadhar card, PAN card, or bank details. Submit them to clear corporate compliance.
+                Upload your Aadhar, PAN, and bank documents with their details to complete onboarding. NOC can be uploaded later.
               </p>
             </div>
           </div>
@@ -156,7 +159,7 @@ export default function ProfilePage() {
           <div className="flex items-center gap-2.5">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>
-              <strong>Statutory Compliance Verified:</strong> All onboarding documents (NOC, Aadhar, PAN, Bank Details) are verified on record.
+              <strong>Onboarding Complete:</strong> Aadhar, PAN, and bank details are on record. NOC may be uploaded later.
             </span>
           </div>
           <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
@@ -241,36 +244,23 @@ export default function ProfilePage() {
                     <FileBadge className="h-3.5 w-3.5 text-primary" />
                     1. No Objection Certificate (NOC)
                   </span>
-                  {documents?.noc ? (
+                  {documents?.noc?.document ? (
                     <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="h-3 w-3" /> Submitted
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono text-amber-500 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" /> Pending
-                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">Optional</span>
                   )}
                 </div>
-                {documents?.noc ? (
+                {documents?.noc?.document ? (
                   <div className="text-[11px] space-y-1 text-muted-foreground">
-                    <p>
-                      <strong>Previous Org:</strong> {documents.noc.previousOrganization}
-                    </p>
-                    <p>
-                      <strong>Ref No:</strong> {documents.noc.clearanceRefNumber}
-                    </p>
-                    <p>
-                      <strong>Issue Date:</strong> {documents.noc.issueDate}
-                    </p>
-                    {documents.noc.document && (
-                      <span className="inline-block mt-1 text-[10px] font-mono text-primary bg-primary/10 px-2 py-0.5 rounded">
-                        📄 {documents.noc.document.fileName}
-                      </span>
-                    )}
+                    <span className="inline-block mt-1 text-[10px] font-mono text-primary bg-primary/10 px-2 py-0.5 rounded">
+                      📄 {documents.noc.document.fileName}
+                    </span>
                   </div>
                 ) : (
                   <p className="text-[11px] text-muted-foreground italic">
-                    Clearance from previous institution pending upload.
+                    NOC can be uploaded later.
                   </p>
                 )}
               </div>

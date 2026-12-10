@@ -52,10 +52,18 @@ export default function SettingsPage() {
   const [documents, setDocuments] = React.useState<EmployeeOnboardingDocuments | null>(null);
   const [showDocModal, setShowDocModal] = React.useState(false);
 
-  const loadDocuments = React.useCallback((empId?: string) => {
-    if (!empId) return;
-    const docs = EmployeeDocumentsService.getEmployeeDocuments(empId);
-    setDocuments(docs);
+  const loadDocuments = React.useCallback(async (empId?: string) => {
+    if (!empId) {
+      setDocuments(null);
+      return;
+    }
+    setDocuments(null);
+    try {
+      const docs = await EmployeeDocumentsService.getEmployeeDocuments(empId);
+      setDocuments(docs);
+    } catch (error) {
+      console.error("Failed to load employee onboarding documents:", error);
+    }
   }, []);
 
   React.useEffect(() => {
@@ -68,7 +76,7 @@ export default function SettingsPage() {
         setLastName(emp.lastName || "");
         setProfileEmail(emp.email || user.email || "");
         setProfilePhone(emp.phone || "");
-        loadDocuments(emp.employeeId);
+        await loadDocuments(emp.employeeId);
       } else {
         setEmployeeIdInput(user.employeeId || "");
         const parts = (user.fullName || "").trim().split(/\s+/);
@@ -76,7 +84,7 @@ export default function SettingsPage() {
         setLastName(parts.slice(1).join(" "));
         setProfileEmail(user.email || "");
         setProfilePhone("");
-        loadDocuments(user.employeeId);
+        await loadDocuments(user.employeeId);
       }
     }
     loadProfile();
@@ -104,7 +112,7 @@ export default function SettingsPage() {
       setLastName(updated.lastName);
       setProfileEmail(updated.email);
       setProfilePhone(updated.phone);
-      loadDocuments(updated.employeeId);
+      await loadDocuments(updated.employeeId);
       refreshUser();
       setProfileSuccess(true);
       setTimeout(() => setProfileSuccess(false), 4000);
@@ -344,7 +352,7 @@ export default function SettingsPage() {
                 <div>
                   <h3 className="text-sm font-bold text-foreground">Statutory Documents &amp; Compliance</h3>
                   <p className="text-xs text-muted-foreground">
-                    NOC, Aadhar Card, PAN Card, and Payroll Bank Details.
+                    Aadhar, PAN, and bank documents are required. NOC can be uploaded later.
                   </p>
                 </div>
               </div>
@@ -370,7 +378,7 @@ export default function SettingsPage() {
                   <div>
                     <h4 className="text-xs font-bold">Mandatory Statutory Documents Pending Submission</h4>
                     <p className="text-[11px] text-muted-foreground">
-                      Your onboarding dossier is missing NOC, Aadhar card, PAN card, or bank details. Submit them to clear compliance.
+                      Upload your Aadhar, PAN, and bank documents with their details to complete onboarding. NOC can be uploaded later.
                     </p>
                   </div>
                 </div>
@@ -387,7 +395,7 @@ export default function SettingsPage() {
                 <div className="flex items-center gap-2.5">
                   <CheckCircle2 className="h-4 w-4 shrink-0" />
                   <span>
-                    <strong>Statutory Compliance Verified:</strong> All onboarding documents (NOC, Aadhar, PAN, Bank Details) are on record.
+                    <strong>Onboarding Complete:</strong> Aadhar, PAN, and bank details are on record. NOC may be uploaded later.
                   </span>
                 </div>
                 {documents?.submittedAt && (
@@ -406,25 +414,21 @@ export default function SettingsPage() {
                     <FileBadge className="h-3.5 w-3.5 text-primary" />
                     1. No Objection Certificate (NOC)
                   </span>
-                  {documents?.noc ? (
+                  {documents?.noc?.document ? (
                     <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="h-3 w-3" /> Submitted
                     </span>
                   ) : (
-                    <span className="text-[10px] font-mono text-amber-500 flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" /> Pending
-                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">Optional</span>
                   )}
                 </div>
-                {documents?.noc ? (
+                {documents?.noc?.document ? (
                   <div className="text-[11px] space-y-1 text-muted-foreground">
-                    <p><strong>Previous Org:</strong> {documents.noc.previousOrganization}</p>
-                    <p><strong>Ref No:</strong> {documents.noc.clearanceRefNumber}</p>
-                    <p><strong>Issue Date:</strong> {documents.noc.issueDate}</p>
+                    <p>{documents.noc.document.fileName}</p>
                   </div>
                 ) : (
                   <p className="text-[11px] text-muted-foreground italic">
-                    Clearance from previous institution pending upload.
+                    NOC can be uploaded later.
                   </p>
                 )}
               </div>

@@ -40,7 +40,7 @@ export class TaskService {
       priority: input.priority,
       department: input.department,
       assigneeName: input.assigneeName,
-      assigneeId: input.assigneeId || "G3D-EMP-001",
+      assigneeId: input.assigneeId || "",
       members: input.members?.trim() || "",
       dueDate: input.dueDate,
       progress: input.status === "COMPLETED" ? 100 : input.status === "IN_PROGRESS" ? 50 : 0,

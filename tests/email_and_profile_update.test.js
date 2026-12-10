@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const ts = require("typescript");
 
 function setupBrowserEnv() {
+  process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE = "true";
   const store = new Map();
   const localStorage = {
     getItem: (k) => (store.has(k) ? store.get(k) : null),

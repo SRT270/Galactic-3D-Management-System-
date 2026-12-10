@@ -1,20 +1,16 @@
-// Simple Service Worker for PWA
-// This file is served from /sw.js
-const CACHE_NAME = 'galactic-hrms-cache-v1';
-const URLs_TO_CACHE = [
-  '/',
+// Cache only public static assets; never cache authenticated pages or API responses.
+const CACHE_NAME = 'galactic-hrms-cache-v2';
+const CACHE_PREFIX = 'galactic-hrms-cache-';
+const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
-  '/images/galactic-logo-192.png',
-  '/images/galactic-logo-512.png',
-  // add any static assets you want cached
+  '/images/galactic-logo.svg',
+  '/images/galactic-logo-white.svg',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(URLs_TO_CACHE);
-    })
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS))
   );
   self.skipWaiting();
 });
@@ -24,7 +20,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((cacheNames) => {
       return Promise.all(
         cacheNames.map((cache) => {
-          if (cache !== CACHE_NAME) {
+          if (cache.startsWith(CACHE_PREFIX) && cache !== CACHE_NAME) {
             return caches.delete(cache);
           }
         })
@@ -35,19 +31,16 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Use cache-first strategy for same‑origin requests
-  if (event.request.method !== 'GET' || !event.request.url.startsWith(self.location.origin)) {
+  if (event.request.method !== 'GET') {
     return;
   }
+
+  const requestUrl = new URL(event.request.url);
+  if (requestUrl.origin !== self.location.origin || !STATIC_ASSETS.includes(requestUrl.pathname)) {
+    return;
+  }
+
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      return cachedResponse || fetch(event.request).then((networkResponse) => {
-        // Optionally cache the new response
-        return caches.open(CACHE_NAME).then((cache) => {
-          cache.put(event.request, networkResponse.clone());
-          return networkResponse;
-        });
-      });
-    })
+    caches.match(event.request).then((cachedResponse) => cachedResponse || fetch(event.request))
   );
 });

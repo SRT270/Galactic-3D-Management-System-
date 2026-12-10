@@ -202,6 +202,7 @@ export class EmployeeService {
   }
 
   private static getStoredEmployees(): Employee[] {
+    if (!AuthService.isDemoModeEnabled()) return [];
     if (typeof window === "undefined") return INITIAL_EMPLOYEES;
     try {
       const data = localStorage.getItem(this.STORAGE_KEY);
@@ -265,57 +266,67 @@ export class EmployeeService {
   }): Promise<Employee[]> {
     if (this.isSupabaseConfigured()) {
       const supabase = createClient();
-      if (supabase) {
-        let query = supabase.from("employees").select("*");
-
-        if (filters?.department && filters.department !== "All") {
-          query = query.eq("department", filters.department);
-        }
-        if (filters?.workMode && filters.workMode !== "All") {
-          query = query.eq("work_mode", filters.workMode);
-        }
-        if (filters?.status === "active") {
-          query = query.eq("is_active", true);
-        } else if (filters?.status === "inactive") {
-          query = query.eq("is_active", false);
-        }
-
-        const { data, error } = await query;
-        if (!error && data) {
-          let mapped: Employee[] = data.map((d: any) => ({
-            id: d.id,
-            userId: d.user_id,
-            employeeId: d.employee_id,
-            firstName: d.first_name,
-            lastName: d.last_name,
-            fullName: [d.first_name, d.last_name].filter(Boolean).join(" "),
-            email: d.email,
-            phone: d.phone || "",
-            department: d.department,
-            designation: d.designation,
-            joiningDate: d.joining_date,
-            employmentType: d.employment_type,
-            workMode: d.work_mode,
-            isActive: d.is_active,
-            createdAt: d.created_at,
-            updatedAt: d.updated_at,
-          }));
-
-          if (filters?.search?.trim()) {
-            const q = filters.search.trim().toLowerCase();
-            mapped = mapped.filter(
-              (e) =>
-                e.fullName.toLowerCase().includes(q) ||
-                e.employeeId.toLowerCase().includes(q) ||
-                e.email.toLowerCase().includes(q) ||
-                e.designation.toLowerCase().includes(q) ||
-                e.department.toLowerCase().includes(q)
-            );
-          }
-
-          return mapped;
-        }
+      if (!supabase) {
+        throw new Error("Unable to initialize Supabase client to load employees.");
       }
+
+      let query = supabase.from("employees").select("*");
+
+      if (filters?.department && filters.department !== "All") {
+        query = query.eq("department", filters.department);
+      }
+      if (filters?.workMode && filters.workMode !== "All") {
+        query = query.eq("work_mode", filters.workMode);
+      }
+      if (filters?.status === "active") {
+        query = query.eq("is_active", true);
+      } else if (filters?.status === "inactive") {
+        query = query.eq("is_active", false);
+      }
+
+      const { data, error } = await query;
+      if (error) {
+        throw new Error(`Failed to load employees: ${error.message}`);
+      }
+
+      let mapped: Employee[] = (data || []).map((d: any) => ({
+        id: d.id,
+        userId: d.user_id,
+        employeeId: d.employee_id,
+        firstName: d.first_name,
+        lastName: d.last_name,
+        fullName: [d.first_name, d.last_name].filter(Boolean).join(" "),
+        email: d.email,
+        phone: d.phone || "",
+        department: d.department,
+        designation: d.designation,
+        joiningDate: d.joining_date,
+        employmentType: d.employment_type,
+        workMode: d.work_mode,
+        isActive: d.is_active,
+        createdAt: d.created_at,
+        updatedAt: d.updated_at,
+      }));
+
+      if (filters?.search?.trim()) {
+        const q = filters.search.trim().toLowerCase();
+        mapped = mapped.filter(
+          (e) =>
+            e.fullName.toLowerCase().includes(q) ||
+            e.employeeId.toLowerCase().includes(q) ||
+            e.email.toLowerCase().includes(q) ||
+            e.designation.toLowerCase().includes(q) ||
+            e.department.toLowerCase().includes(q)
+        );
+      }
+
+      return mapped;
+    }
+
+    if (!AuthService.isDemoModeEnabled()) {
+      throw new Error(
+        "Supabase is not configured. Enable local demo mode only for development."
+      );
     }
 
     // Demo Mode local filter
@@ -356,35 +367,41 @@ export class EmployeeService {
   public static async getEmployeeById(id: string): Promise<Employee | null> {
     if (this.isSupabaseConfigured()) {
       const supabase = createClient();
-      if (supabase) {
-        const { data } = await supabase
-          .from("employees")
-          .select("*")
-          .or(`id.eq.${id},employee_id.eq.${id}`)
-          .maybeSingle();
-        if (data) {
-          return {
-            id: data.id,
-            userId: data.user_id,
-            employeeId: data.employee_id,
-            firstName: data.first_name,
-            lastName: data.last_name,
-            fullName: `${data.first_name} ${data.last_name}`.trim(),
-            email: data.email,
-            phone: data.phone || "",
-            department: data.department,
-            designation: data.designation,
-            joiningDate: data.joining_date,
-            employmentType: data.employment_type as Employee["employmentType"],
-            workMode: data.work_mode as Employee["workMode"],
-            isActive: data.is_active,
-            createdAt: data.created_at,
-            updatedAt: data.updated_at,
-          };
-        }
+      if (!supabase) {
+        throw new Error("Unable to initialize Supabase client to load employee.");
       }
+
+      const { data, error } = await supabase
+        .from("employees")
+        .select("*")
+        .or(`id.eq.${id},employee_id.eq.${id}`)
+        .maybeSingle();
+      if (error) {
+        throw new Error(`Failed to load employee: ${error.message}`);
+      }
+      if (!data) return null;
+
+      return {
+        id: data.id,
+        userId: data.user_id,
+        employeeId: data.employee_id,
+        firstName: data.first_name,
+        lastName: data.last_name,
+        fullName: `${data.first_name} ${data.last_name}`.trim(),
+        email: data.email,
+        phone: data.phone || "",
+        department: data.department,
+        designation: data.designation,
+        joiningDate: data.joining_date,
+        employmentType: data.employment_type as Employee["employmentType"],
+        workMode: data.work_mode as Employee["workMode"],
+        isActive: data.is_active,
+        createdAt: data.created_at,
+        updatedAt: data.updated_at,
+      };
     }
 
+    if (!AuthService.isDemoModeEnabled()) return null;
     const list = this.getStoredEmployees();
     return list.find((e) => e.id === id || e.employeeId === id) || null;
   }

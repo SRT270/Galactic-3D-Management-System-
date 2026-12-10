@@ -35,7 +35,7 @@ function calculateAttendanceHours(mode, loginTime, logoutTime) {
 }
 
 test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
-  await t.test("All 9 SQL migration files exist in supabase/migrations", () => {
+  await t.test("All SQL migration files exist in supabase/migrations", () => {
     const migrations = [
       "001_create_profiles.sql",
       "002_create_employees.sql",
@@ -46,6 +46,9 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "007_create_notifications.sql",
       "008_create_audit_logs.sql",
       "009_enable_rls.sql",
+      "010_attendance_approval_and_leave_rescind.sql",
+      "011_separate_login_logout_approval.sql",
+      "012_create_employee_onboarding_documents.sql",
     ];
 
     for (const file of migrations) {

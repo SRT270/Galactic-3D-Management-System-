@@ -94,9 +94,6 @@ function isValidFileType(fileName, mimeType) {
 
 function submitOnboardingDocuments(employeeId, docs) {
   if (!employeeId) throw new Error("Employee ID required.");
-  if (!docs.noc || !docs.noc.previousOrganization || !docs.noc.clearanceRefNumber) {
-    throw new Error("NOC details required.");
-  }
   if (!docs.aadhar || !docs.aadhar.aadharNumber || docs.aadhar.aadharNumber.replace(/\s/g, "").length < 12) {
     throw new Error("Valid 12-digit Aadhar number required.");
   }
@@ -105,6 +102,9 @@ function submitOnboardingDocuments(employeeId, docs) {
   }
   if (!docs.bankDetails || !docs.bankDetails.bankName || !docs.bankDetails.accountNumber || !docs.bankDetails.ifscCode) {
     throw new Error("Complete bank details required.");
+  }
+  if (!docs.aadhar.document || !docs.pan.document || !docs.bankDetails.document) {
+    throw new Error("Aadhar, PAN, and bank documents are required.");
   }
 
   const record = {
@@ -175,19 +175,14 @@ test("Employee Registration & Onboarding Document Verification Suite", async (t)
     assert.strictEqual(isValidFileType("notes.txt", "text/plain"), false);
   });
 
-  await t.test("Newly registered employee must upload NOC, Aadhar, PAN, and Bank details as soon as logging in", () => {
+  await t.test("Newly registered employee must upload Aadhar, PAN, and bank documents; NOC is optional", () => {
     const newEmpId = "G3D-EMP-003";
     // Before submission, documents are not complete
     assert.strictEqual(DOCUMENTS_STORE[newEmpId], undefined);
 
     // Submitting complete documents with accompanying information
     const submitted = submitOnboardingDocuments(newEmpId, {
-      noc: {
-        previousOrganization: "BHEL Aerospace",
-        clearanceRefNumber: "BHEL/NOC/2026/001",
-        issueDate: "2026-01-10",
-        document: { fileName: "noc.pdf", fileType: "application/pdf" },
-      },
+      noc: { document: null },
       aadhar: {
         aadharNumber: "1234 5678 9012",
         nameOnAadhar: "Kavita Sharma",
@@ -213,22 +208,41 @@ test("Employee Registration & Onboarding Document Verification Suite", async (t)
     assert.strictEqual(DOCUMENTS_STORE[newEmpId].aadhar.aadharNumber, "1234 5678 9012");
   });
 
-  await t.test("Submission fails if mandatory accompanying information is missing", () => {
+  await t.test("Submission fails when required details or any of the three mandatory files are missing", () => {
     assert.throws(
       () =>
         submitOnboardingDocuments("G3D-EMP-004", {
-          noc: { previousOrganization: "" }, // missing
+          noc: { document: null },
         }),
-      /NOC details required/
+      /Valid 12-digit Aadhar number required/
     );
 
     assert.throws(
       () =>
         submitOnboardingDocuments("G3D-EMP-004", {
-          noc: { previousOrganization: "DRDO", clearanceRefNumber: "REF-1" },
-          aadhar: { aadharNumber: "123" }, // invalid length
+          aadhar: { aadharNumber: "123" },
         }),
       /Valid 12-digit Aadhar number required/
+    );
+
+    assert.throws(
+      () =>
+        submitOnboardingDocuments("G3D-EMP-004", {
+          aadhar: {
+            aadharNumber: "123456789012",
+            document: { fileName: "aadhar.jpg" },
+          },
+          pan: {
+            panNumber: "ABCDE1234F",
+            document: { fileName: "pan.jpg" },
+          },
+          bankDetails: {
+            bankName: "HDFC Bank",
+            accountNumber: "123456",
+            ifscCode: "HDFC0000123",
+          },
+        }),
+      /Aadhar, PAN, and bank documents are required/
     );
   });
 

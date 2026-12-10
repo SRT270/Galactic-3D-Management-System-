@@ -17,13 +17,29 @@ const AuthContext = React.createContext<AuthContextType | undefined>(undefined);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = React.useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
-  const [isDemoMode, setIsDemoMode] = React.useState(!AuthService.isSupabaseConfigured());
+  const [isDemoMode] = React.useState(AuthService.isDemoModeEnabled());
 
   React.useEffect(() => {
-    // Restore session on mount
-    const saved = AuthService.getActiveSession();
-    setUser(saved);
-    setIsLoading(false);
+    let isCurrent = true;
+    const restoreSession = async () => {
+      try {
+        const saved = await AuthService.restoreSupabaseSession();
+        if (isCurrent) setUser(saved);
+      } catch (error) {
+        console.error("Failed to restore the authenticated user profile:", error);
+        if (isCurrent) {
+          AuthService.clearLocalSession();
+          setUser(null);
+        }
+      } finally {
+        if (isCurrent) setIsLoading(false);
+      }
+    };
+
+    void restoreSession();
+    return () => {
+      isCurrent = false;
+    };
   }, []);
 
   const login = async (email: string, password: string): Promise<UserProfile> => {
@@ -48,6 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const switchUser = (email: string) => {
+    if (!isDemoMode) return;
     AuthService.loadRegisteredUsers();
     const target = DEMO_USERS[email.trim().toLowerCase()];
     if (target) {

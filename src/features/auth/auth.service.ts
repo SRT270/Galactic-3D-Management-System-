@@ -140,6 +140,13 @@ export class AuthService {
     );
   }
 
+  static isDemoModeEnabled(): boolean {
+    return (
+      !this.isSupabaseConfigured() &&
+      process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE === "true"
+    );
+  }
+
   private static resolveRole(params: {
     role?: string;
     email?: string;
@@ -159,58 +166,41 @@ export class AuthService {
 
   static async signIn(email: string, password: string): Promise<UserProfile> {
     const trimmedEmail = email.trim().toLowerCase();
-    this.loadRegisteredUsers();
 
-    // 1. If Supabase is configured, authenticate via Supabase Auth
     if (this.isSupabaseConfigured()) {
       const supabase = createClient();
-      if (supabase) {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: trimmedEmail,
-          password,
-        });
+      if (!supabase) {
+        throw new Error("Unable to initialize Supabase client.");
+      }
 
-        if (error) {
-          throw new Error(error.message);
-        }
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: trimmedEmail,
+        password,
+      });
 
-        if (data.user) {
-          // Fetch profile from profiles table
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("*, employees(*)")
-            .eq("id", data.user.id)
-            .single();
+      if (error) {
+        throw new Error(error.message);
+      }
+      if (!data.user) {
+        throw new Error("Supabase did not return an authenticated user.");
+      }
 
-          const employeeRecord = Array.isArray(profile?.employees)
-            ? profile.employees[0]
-            : profile?.employees;
-          const resolvedRole = this.resolveRole({
-            role: profile?.role,
-            email: data.user.email || trimmedEmail,
-            employeeId: employeeRecord?.employee_id,
-            department: employeeRecord?.department,
-          });
-
-          const userProfile: UserProfile = {
-            id: data.user.id,
-            employeeId: employeeRecord?.employee_id || "G3D-EMP-001",
-            email: data.user.email || trimmedEmail,
-            fullName: profile?.full_name || "Galactic 3D User",
-            role: resolvedRole,
-            department: employeeRecord?.department || (resolvedRole === "ADMIN / HR" ? "Administration & HR" : "Engineering"),
-            designation: employeeRecord?.designation || (resolvedRole === "ADMIN / HR" ? "Head of HR & Additive Operations" : "Specialist"),
-            themePreference: profile?.theme_preference || "system",
-            isActive: employeeRecord?.is_active !== false,
-          };
-
-          this.saveLocalSession(userProfile);
-          return userProfile;
-        }
+      try {
+        return await this.fetchSupabaseProfile(supabase, data.user);
+      } catch (profileError) {
+        await supabase.auth.signOut();
+        this.clearLocalSession();
+        throw profileError;
       }
     }
 
-    // 2. Demo Mode Authentication (Section 14 requirement)
+    if (!this.isDemoModeEnabled()) {
+      throw new Error(
+        "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY, or explicitly enable local demo mode."
+      );
+    }
+
+    this.loadRegisteredUsers();
     let demoUser =
       DEMO_USERS[trimmedEmail] ||
       Object.values(DEMO_USERS).find((u) => u.email.toLowerCase() === trimmedEmail);
@@ -262,6 +252,91 @@ export class AuthService {
     const { passwordHash, ...profile } = demoUser;
     this.saveLocalSession(profile);
     return profile;
+  }
+
+  private static async fetchSupabaseProfile(
+    supabase: NonNullable<ReturnType<typeof createClient>>,
+    authUser: { id: string; email?: string | null }
+  ): Promise<UserProfile> {
+    const { data: profile, error } = await supabase
+      .from("profiles")
+      .select("*, employees(*)")
+      .eq("id", authUser.id)
+      .single();
+
+    if (error || !profile) {
+      throw new Error(error?.message || "No profile is linked to this account.");
+    }
+
+    const employeeRecord = Array.isArray(profile.employees)
+      ? profile.employees[0]
+      : profile.employees;
+    if (!employeeRecord?.employee_id) {
+      throw new Error("No employee record is linked to this account. Contact HR.");
+    }
+    if (employeeRecord.is_active === false) {
+      throw new Error("This employee account has been deactivated. Contact HR Administration.");
+    }
+
+    const fullName =
+      profile.full_name ||
+      [employeeRecord.first_name, employeeRecord.last_name].filter(Boolean).join(" ");
+    if (!fullName) {
+      throw new Error("No name is recorded for this account. Contact HR.");
+    }
+
+    const userProfile: UserProfile = {
+      id: authUser.id,
+      employeeId: employeeRecord.employee_id,
+      email: authUser.email || profile.email,
+      fullName,
+      role: this.resolveRole({
+        role: profile.role,
+        email: authUser.email || profile.email,
+        employeeId: employeeRecord.employee_id,
+        department: employeeRecord.department,
+      }),
+      department: employeeRecord.department,
+      designation: employeeRecord.designation,
+      themePreference: profile.theme_preference || "system",
+      isActive: true,
+    };
+
+    this.saveLocalSession(userProfile);
+    return userProfile;
+  }
+
+  static async restoreSupabaseSession(): Promise<UserProfile | null> {
+    if (!this.isSupabaseConfigured()) {
+      if (this.isDemoModeEnabled()) return this.getActiveSession();
+      this.clearLocalSession();
+      return null;
+    }
+
+    const supabase = createClient();
+    if (!supabase) {
+      throw new Error("Unable to initialize Supabase client.");
+    }
+
+    const {
+      data: { user },
+      error,
+    } = await supabase.auth.getUser();
+    if (error) {
+      this.clearLocalSession();
+      throw new Error(error.message);
+    }
+    if (!user) {
+      this.clearLocalSession();
+      return null;
+    }
+
+    try {
+      return await this.fetchSupabaseProfile(supabase, user);
+    } catch (profileError) {
+      this.clearLocalSession();
+      throw profileError;
+    }
   }
 
   static async signOut(): Promise<void> {
@@ -684,6 +759,10 @@ export class AuthService {
   static getActiveSession(): UserProfile | null {
     if (typeof window === "undefined") return null;
     if (!this.isSupabaseConfigured()) {
+      if (!this.isDemoModeEnabled()) {
+        this.clearLocalSession();
+        return null;
+      }
       this.loadRegisteredUsers();
     }
     try {

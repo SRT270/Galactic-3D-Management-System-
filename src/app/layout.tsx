@@ -26,7 +26,7 @@ export default function RootLayout({
       <Head>
         <link rel="manifest" href="/manifest.json" />
         <meta name="theme-color" content="#D32F2F" />
-        <link rel="apple-touch-icon" href="/images/galactic-logo-192.png" />
+        <link rel="apple-touch-icon" href="/images/galactic-logo.svg" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </Head>

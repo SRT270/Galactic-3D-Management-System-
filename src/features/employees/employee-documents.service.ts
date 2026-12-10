@@ -1,12 +1,70 @@
 import { EmployeeOnboardingDocuments, UploadedFileRecord } from "./employee.types";
 import { NotificationService } from "@/features/notifications/notification.service";
+import { createClient } from "@/lib/supabase/client";
 
 const STORAGE_PREFIX = "g3d_employee_docs_prod_";
+const DOCUMENTS_TABLE = "employee_onboarding_documents";
 
 // In-memory store (starts empty — no documents submitted yet)
 const memoryDocsStore: Record<string, EmployeeOnboardingDocuments> = {};
 
 export class EmployeeDocumentsService {
+  private static isCompleteRecord(docs: EmployeeOnboardingDocuments): boolean {
+    return Boolean(
+      docs.aadhar?.document?.fileData &&
+        docs.aadhar.aadharNumber?.replace(/\s/g, "").length === 12 &&
+        docs.aadhar.nameOnAadhar?.trim() &&
+        docs.pan?.document?.fileData &&
+        docs.pan.panNumber?.trim().length === 10 &&
+        docs.pan.dob &&
+        docs.bankDetails?.document?.fileData &&
+        docs.bankDetails.bankName?.trim() &&
+        docs.bankDetails.accountNumber?.trim() &&
+        docs.bankDetails.ifscCode?.trim() &&
+        docs.bankDetails.accountHolderName?.trim()
+    );
+  }
+
+  private static normalizeDocuments(
+    docs: EmployeeOnboardingDocuments
+  ): EmployeeOnboardingDocuments {
+    return {
+      ...docs,
+      noc: { document: docs.noc?.document || null },
+      isComplete: this.isCompleteRecord(docs),
+    };
+  }
+
+  private static isSupabaseConfigured(): boolean {
+    return !!(
+      process.env.NEXT_PUBLIC_SUPABASE_URL &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    );
+  }
+
+  private static getDatabaseErrorMessage(message: string): string {
+    if (
+      message.includes(DOCUMENTS_TABLE) &&
+      /schema cache|does not exist|could not find/i.test(message)
+    ) {
+      return "Supabase onboarding storage is not set up. Ask an administrator to apply migration 012_create_employee_onboarding_documents.sql to the Supabase project used by this app.";
+    }
+
+    return message;
+  }
+
+  private static getLegacyDocuments(employeeId: string): EmployeeOnboardingDocuments | null {
+    if (typeof window === "undefined") return null;
+
+    try {
+      const stored = localStorage.getItem(`${STORAGE_PREFIX}${employeeId}`);
+      return stored ? JSON.parse(stored) : null;
+    } catch (error) {
+      console.error("Error reading legacy employee documents from localStorage:", error);
+      return null;
+    }
+  }
+
   /**
    * Validate file mime type: allow images (png, jpg, jpeg, webp) or application/pdf
    */
@@ -51,29 +109,78 @@ export class EmployeeDocumentsService {
   /**
    * Retrieve employee onboarding documents
    */
-  public static getEmployeeDocuments(employeeId: string): EmployeeOnboardingDocuments | null {
+  public static async getEmployeeDocuments(
+    employeeId: string,
+    asAdministrator = false
+  ): Promise<EmployeeOnboardingDocuments | null> {
     if (!employeeId) return null;
 
-    if (typeof window !== "undefined") {
-      try {
-        const stored = localStorage.getItem(`${STORAGE_PREFIX}${employeeId}`);
-        if (stored) {
-          return JSON.parse(stored);
+    if (this.isSupabaseConfigured()) {
+      if (asAdministrator) {
+        const response = await fetch(
+          `/api/employees/documents?employeeId=${encodeURIComponent(employeeId)}`
+        );
+        const payload = await response.json();
+        if (!response.ok || !payload?.ok) {
+          throw new Error(payload?.error || "Failed to load employee documents.");
         }
-      } catch (err) {
-        console.error("Error reading employee documents from storage:", err);
+        return (payload.documents as EmployeeOnboardingDocuments | null) || null;
       }
+
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Unable to initialize Supabase to load employee documents.");
+      }
+
+      const { data, error } = await supabase
+        .from(DOCUMENTS_TABLE)
+        .select("documents")
+        .eq("employee_id", employeeId)
+        .maybeSingle();
+
+      if (error) {
+        throw new Error(
+          `Failed to load employee documents: ${this.getDatabaseErrorMessage(error.message)}`
+        );
+      }
+
+      if (data?.documents) {
+        return this.normalizeDocuments(data.documents as EmployeeOnboardingDocuments);
+      }
+
+      const legacyDocuments = this.getLegacyDocuments(employeeId);
+      if (!legacyDocuments) return null;
+      const normalizedLegacyDocuments = this.normalizeDocuments(legacyDocuments);
+
+      const { error: migrationError } = await supabase
+        .from(DOCUMENTS_TABLE)
+        .upsert(
+          { employee_id: employeeId, documents: normalizedLegacyDocuments },
+          { onConflict: "employee_id" }
+        );
+
+      if (migrationError) {
+        throw new Error(
+          `Failed to sync existing employee documents: ${this.getDatabaseErrorMessage(
+            migrationError.message
+          )}`
+        );
+      }
+
+      return normalizedLegacyDocuments;
     }
 
-    return memoryDocsStore[employeeId] || null;
+    const storedDocuments =
+      memoryDocsStore[employeeId] || this.getLegacyDocuments(employeeId);
+    return storedDocuments ? this.normalizeDocuments(storedDocuments) : null;
   }
 
   /**
    * Check if employee has completed document submission
    */
-  public static hasCompletedDocuments(employeeId: string): boolean {
+  public static async hasCompletedDocuments(employeeId: string): Promise<boolean> {
     if (!employeeId) return false;
-    const docs = this.getEmployeeDocuments(employeeId);
+    const docs = await this.getEmployeeDocuments(employeeId);
     return !!(docs && docs.isComplete);
   }
 
@@ -86,20 +193,45 @@ export class EmployeeDocumentsService {
   ): Promise<EmployeeOnboardingDocuments> {
     if (!employeeId) throw new Error("Employee ID is required to save documents.");
 
+    const normalizedDocs = this.normalizeDocuments(docs);
+    if (!normalizedDocs.isComplete) {
+      throw new Error("Upload the Aadhar, PAN, and bank documents and complete their required details.");
+    }
+
     const completedRecord: EmployeeOnboardingDocuments = {
-      ...docs,
+      ...normalizedDocs,
       employeeId,
       submittedAt: new Date().toISOString(),
       isComplete: true,
     };
 
-    memoryDocsStore[employeeId] = completedRecord;
+    if (this.isSupabaseConfigured()) {
+      const supabase = createClient();
+      if (!supabase) {
+        throw new Error("Unable to initialize Supabase to save employee documents.");
+      }
 
-    if (typeof window !== "undefined") {
-      try {
-        localStorage.setItem(`${STORAGE_PREFIX}${employeeId}`, JSON.stringify(completedRecord));
-      } catch (err) {
-        console.error("Failed to save documents to localStorage:", err);
+      const { error } = await supabase
+        .from(DOCUMENTS_TABLE)
+        .upsert(
+          { employee_id: employeeId, documents: completedRecord },
+          { onConflict: "employee_id" }
+        );
+
+      if (error) {
+        throw new Error(
+          `Failed to save employee documents: ${this.getDatabaseErrorMessage(error.message)}`
+        );
+      }
+    } else {
+      memoryDocsStore[employeeId] = completedRecord;
+
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(`${STORAGE_PREFIX}${employeeId}`, JSON.stringify(completedRecord));
+        } catch (error) {
+          console.error("Failed to save documents to localStorage:", error);
+        }
       }
     }
 
@@ -108,7 +240,7 @@ export class EmployeeDocumentsService {
       await NotificationService.addNotification({
         recipientId: "HR_ADMIN",
         title: "New Employee Documents Received",
-        message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted mandatory onboarding documents (NOC, Aadhar, PAN, Bank Details) for HR review and offer letter input.`,
+        message: `Employee ${employeeId} (${docs.email || "Employee"}) has submitted the required Aadhar, PAN, and bank documents. NOC may be submitted later.`,
         category: "ONBOARDING",
         link: "/employees",
       });

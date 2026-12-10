@@ -18,6 +18,7 @@ A modern, secure, and production‑ready Human Resource Management System built 
 - **Frontend:** Next.js (App Router), React, TypeScript, Tailwind CSS, Lucide React.
 - **State & Theme:** `next-themes` for light/dark/system mode.
 - **Data & Auth:** Supabase PostgreSQL with Row‑Level Security (RLS).
+- **Local demo mode:** Set `NEXT_PUBLIC_ENABLE_DEMO_MODE=true` only when Supabase is not configured; demo profiles are disabled by default.
 - **Charts & Export:** Recharts for visual dashboards, SheetJS (`xlsx`) for spreadsheet exports.
 - **Deployment‑Ready:** Pre‑configured for Vercel edge hosting (one‑click deploy).
 
