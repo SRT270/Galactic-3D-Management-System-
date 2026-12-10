@@ -146,11 +146,36 @@ function generateSeedAttendance(): AttendanceRecord[] {
 export class AttendanceService {
   private static STORAGE_KEY = "g3d_attendance_records_prod";
 
-  private static notifyEmployee(
+  private static dispatchNotification(
     notification: Parameters<typeof NotificationService.addNotification>[0]
   ): void {
     void NotificationService.addNotification(notification).catch((error) => {
       console.error("Failed to send attendance notification:", error);
+    });
+  }
+
+  private static notifyHrOfAttendanceSubmission(
+    record: AttendanceRecord,
+    isLoginSub: boolean,
+    isLogoutSub: boolean
+  ): void {
+    const submittedTimes = [
+      isLoginSub && record.submittedLoginTime
+        ? `login ${record.submittedLoginTime}`
+        : null,
+      isLogoutSub && record.submittedLogoutTime
+        ? `logout ${record.submittedLogoutTime}`
+        : null,
+    ].filter(Boolean);
+
+    this.dispatchNotification({
+      recipientId: "HR_ADMIN",
+      title: "Attendance Submitted",
+      message: `${record.employeeName} (${record.empCode}) submitted ${submittedTimes.join(
+        " and "
+      )} for ${record.attendanceDate}.`,
+      category: "ATTENDANCE",
+      link: "/attendance",
     });
   }
 
@@ -467,9 +492,16 @@ export class AttendanceService {
 
       records[existingIndex] = updated;
       if (this.isSupabaseConfigured()) {
-        return this.saveSupabaseRecord(updated);
+        const saved = await this.saveSupabaseRecord(updated);
+        if (userRole === "EMPLOYEE") {
+          this.notifyHrOfAttendanceSubmission(saved, isLoginSub, isLogoutSub);
+        }
+        return saved;
       }
       this.saveStoredRecords(records);
+      if (userRole === "EMPLOYEE") {
+        this.notifyHrOfAttendanceSubmission(updated, isLoginSub, isLogoutSub);
+      }
       return updated;
     }
 
@@ -502,9 +534,16 @@ export class AttendanceService {
 
     records.unshift(newRecord);
     if (this.isSupabaseConfigured()) {
-      return this.saveSupabaseRecord(newRecord);
+      const saved = await this.saveSupabaseRecord(newRecord);
+      if (userRole === "EMPLOYEE") {
+        this.notifyHrOfAttendanceSubmission(saved, isLoginSub, isLogoutSub);
+      }
+      return saved;
     }
     this.saveStoredRecords(records);
+    if (userRole === "EMPLOYEE") {
+      this.notifyHrOfAttendanceSubmission(newRecord, isLoginSub, isLogoutSub);
+    }
     return newRecord;
   }
 
@@ -575,7 +614,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReason = null;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Verified",
           message: `Your login time (${newLoginTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
@@ -588,7 +627,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReason = rejectionReason || "Login time judged inaccurate / rejected by HR.";
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Rejected",
           message: `Your login time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLoginReason}`,
@@ -606,7 +645,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReason = null;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Verified",
           message: `Your logout time (${newLogoutTime}) for ${record.attendanceDate} has been verified by HR (${hrAdminName}).`,
@@ -619,7 +658,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReason = rejectionReason || "Logout time judged inaccurate / rejected by HR.";
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Rejected",
           message: `Your logout time submission for ${record.attendanceDate} was judged inaccurate by HR (${hrAdminName}): ${newLogoutReason}`,
@@ -723,7 +762,7 @@ export class AttendanceService {
         newLoginReviewedBy = hrAdminName;
         newLoginReviewedAt = nowIso;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Login Time Corrected by HR",
           message: `Your rejected login time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
@@ -739,7 +778,7 @@ export class AttendanceService {
         newLoginReviewedBy = null;
         newLoginReviewedAt = null;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Login Time Reset",
           message: `Your rejected login time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your login time.`,
@@ -759,7 +798,7 @@ export class AttendanceService {
         newLogoutReviewedBy = hrAdminName;
         newLogoutReviewedAt = nowIso;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Logout Time Corrected by HR",
           message: `Your rejected logout time for ${record.attendanceDate} was corrected and reset to ${correctedTime} by HR (${hrAdminName}).`,
@@ -775,7 +814,7 @@ export class AttendanceService {
         newLogoutReviewedBy = null;
         newLogoutReviewedAt = null;
 
-        this.notifyEmployee({
+        this.dispatchNotification({
           recipientId: record.employeeUserId || record.employeeId,
           title: "Rejected Logout Time Reset",
           message: `Your rejected logout time for ${record.attendanceDate} has been reset by HR (${hrAdminName}). You can now re-enter your logout time.`,

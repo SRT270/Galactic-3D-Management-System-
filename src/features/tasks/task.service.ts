@@ -1,9 +1,16 @@
 import { TaskItem, TaskStatus, TaskPriority, CreateTaskInput } from "./task.types";
+import { NotificationService } from "@/features/notifications/notification.service";
 
 const INITIAL_TASKS: TaskItem[] = [];
 
 export class TaskService {
   private static STORAGE_KEY = "g3d_tasks_prod";
+
+  private static notify(input: Parameters<typeof NotificationService.addNotification>[0]): void {
+    void NotificationService.addNotification(input).catch((error) => {
+      console.error("Failed to send task notification:", error);
+    });
+  }
 
   private static getStored(): TaskItem[] {
     if (typeof window === "undefined") return INITIAL_TASKS;
@@ -30,7 +37,10 @@ export class TaskService {
     return list;
   }
 
-  public static async createTask(input: CreateTaskInput): Promise<TaskItem> {
+  public static async createTask(
+    input: CreateTaskInput,
+    actor?: { id: string; role: string }
+  ): Promise<TaskItem> {
     const list = this.getStored();
     const newTask: TaskItem = {
       id: `task-${Date.now()}`,
@@ -50,10 +60,35 @@ export class TaskService {
 
     list.unshift(newTask);
     this.saveStored(list);
+
+    if (actor?.role === "EMPLOYEE") {
+      this.notify({
+        recipientId: "HR_ADMIN",
+        title: "New Task Created",
+        message: `${actor.id} created "${newTask.title}" in ${newTask.department}.`,
+        category: "TASK",
+        link: "/tasks",
+      });
+    }
+
+    if (newTask.assigneeId && newTask.assigneeId !== actor?.id) {
+      this.notify({
+        recipientId: newTask.assigneeId,
+        title: "New Task Assigned",
+        message: `You have been assigned "${newTask.title}" in ${newTask.department}.`,
+        category: "TASK",
+        link: "/tasks",
+      });
+    }
+
     return newTask;
   }
 
-  public static async updateTaskStatus(id: string, newStatus: TaskStatus): Promise<TaskItem> {
+  public static async updateTaskStatus(
+    id: string,
+    newStatus: TaskStatus,
+    actor?: { id: string; role: string }
+  ): Promise<TaskItem> {
     const list = this.getStored();
     const index = list.findIndex((t) => t.id === id);
     if (index === -1) throw new Error("Task not found.");
@@ -66,6 +101,15 @@ export class TaskService {
     };
 
     this.saveStored(list);
+    if (actor?.role === "EMPLOYEE") {
+      this.notify({
+        recipientId: "HR_ADMIN",
+        title: "Task Status Updated",
+        message: `${list[index].assigneeName} changed "${list[index].title}" to ${newStatus.replace("_", " ")}.`,
+        category: "TASK",
+        link: "/tasks",
+      });
+    }
     return list[index];
   }
 
