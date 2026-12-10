@@ -51,6 +51,7 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "012_create_employee_onboarding_documents.sql",
       "013_attendance_employee_submission_policy.sql",
       "014_audit_attendance_trigger_security_definer.sql",
+      "015_attendance_read_visibility_policy.sql",
     ];
 
     for (const file of migrations) {
@@ -139,5 +140,16 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.ok(auditSql.includes("SECURITY DEFINER"));
     assert.ok(auditSql.includes("SET search_path = pg_catalog, public"));
     assert.ok(auditSql.includes("INSERT INTO public.audit_logs"));
+  });
+
+  await t.test("RLS migration 015 lets admins view all records but employees only their own", () => {
+    const policySql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/015_attendance_read_visibility_policy.sql"),
+      "utf8"
+    );
+    assert.ok(policySql.includes("public.auth_is_admin()"));
+    assert.ok(policySql.includes("employee_id IN"));
+    assert.ok(policySql.includes("WHERE user_id = auth.uid()"));
+    assert.ok(policySql.includes('DROP POLICY IF EXISTS "Attendance viewable by authenticated users"'));
   });
 });
