@@ -52,6 +52,7 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
       "013_attendance_employee_submission_policy.sql",
       "014_audit_attendance_trigger_security_definer.sql",
       "015_attendance_read_visibility_policy.sql",
+      "016_shared_leave_request_persistence.sql",
     ];
 
     for (const file of migrations) {
@@ -151,5 +152,16 @@ test("Phase 3: Database Migrations, RLS & Schema Integrity", async (t) => {
     assert.ok(policySql.includes("employee_id IN"));
     assert.ok(policySql.includes("WHERE user_id = auth.uid()"));
     assert.ok(policySql.includes('DROP POLICY IF EXISTS "Attendance viewable by authenticated users"'));
+  });
+
+  await t.test("Migration 016 shares leave requests with admins and safely imports legacy requests", () => {
+    const leaveSql = fs.readFileSync(
+      path.join(process.cwd(), "supabase/migrations/016_shared_leave_request_persistence.sql"),
+      "utf8"
+    );
+    assert.ok(leaveSql.includes("legacy_id TEXT"));
+    assert.ok(leaveSql.includes("public.auth_is_admin()"));
+    assert.ok(leaveSql.includes("WHERE user_id = auth.uid()"));
+    assert.ok(leaveSql.includes("FOR DELETE"));
   });
 });

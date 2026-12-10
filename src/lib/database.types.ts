@@ -9,7 +9,7 @@ export type Json =
 export type UserRole = "ADMIN" | "EMPLOYEE";
 export type ThemeMode = "light" | "dark" | "system";
 export type AttendanceMode = "Office" | "WFH" | "Leave";
-export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type LeaveStatus = "PENDING" | "APPROVED" | "REJECTED" | "RESCINDED";
 export type LeaveType = "Casual" | "Sick" | "Annual" | "Maternity" | "Paternity";
 export type TaskStatus = "NOT_STARTED" | "IN_PROGRESS" | "COMPLETED";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
@@ -204,6 +204,7 @@ export interface Database {
           reviewed_by: string | null;
           reviewed_at: string | null;
           admin_notes: string | null;
+          legacy_id: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -219,6 +220,7 @@ export interface Database {
           reviewed_by?: string | null;
           reviewed_at?: string | null;
           admin_notes?: string | null;
+          legacy_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -234,6 +236,7 @@ export interface Database {
           reviewed_by?: string | null;
           reviewed_at?: string | null;
           admin_notes?: string | null;
+          legacy_id?: string | null;
           created_at?: string;
           updated_at?: string;
         };
