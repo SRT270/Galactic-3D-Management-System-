@@ -10,20 +10,23 @@ function getLogoDataUrl(): Promise<string> {
   return new Promise((resolve, reject) => {
     const image = new window.Image();
     image.onload = () => {
-      const canvas = document.createElement("canvas");
-      canvas.width = 834;
-      canvas.height = 260;
-      const context = canvas.getContext("2d");
-      if (!context) {
-        reject(new Error("Unable to prepare the Galactic 3D logo for PDF export."));
-        return;
-      }
-
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
       try {
+        const canvas = document.createElement("canvas");
+        canvas.width = 834;
+        canvas.height = 260;
+        const context = canvas.getContext("2d");
+        if (!context) {
+          throw new Error("Unable to prepare the Galactic 3D logo for PDF export.");
+        }
+
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
         resolve(canvas.toDataURL("image/png"));
-      } catch {
-        reject(new Error("Unable to prepare the Galactic 3D logo for PDF export."));
+      } catch (error) {
+        reject(
+          error instanceof Error
+            ? error
+            : new Error("Unable to prepare the Galactic 3D logo for PDF export."),
+        );
       }
     };
     image.onerror = () => reject(new Error("Unable to load the Galactic 3D logo."));
