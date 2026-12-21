@@ -77,6 +77,7 @@ const sampleDocuments = {
   email: "employee@example.com",
   submittedAt: "2026-12-09T10:00:00.000Z",
   isComplete: true,
+  dateOfBirth: "1998-04-12",
   noc: { previousOrganization: "Example", clearanceRefNumber: "NOC-1", issueDate: "2026-01-01" },
   aadhar: { aadharNumber: "123456789012", nameOnAadhar: "Employee" },
   pan: { panNumber: "ABCDE1234F", dob: "1995-01-01" },
@@ -107,6 +108,7 @@ test("onboarding documents persist in Supabase and are returned on later reads",
 
   assert.equal(store.upsertCalls, 1);
   assert.equal(loaded.employeeId, "G3D-EMP-001");
+  assert.equal(loaded.dateOfBirth, "1998-04-12");
   assert.equal(loaded.noc.clearanceRefNumber, "NOC-1");
   assert.equal(saved.isComplete, true);
 });

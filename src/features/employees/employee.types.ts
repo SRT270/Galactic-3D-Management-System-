@@ -10,6 +10,7 @@ export interface Employee {
   fullName: string;
   email: string;
   phone: string;
+  dateOfBirth?: string | null;
   department: string;
   designation: string;
   joiningDate: string;
@@ -35,6 +36,7 @@ export interface CreateEmployeeInput {
 export interface UpdateEmployeeInput extends Partial<CreateEmployeeInput> {
   employeeId?: string;
   isActive?: boolean;
+  dateOfBirth?: string;
 }
 
 export const DEPARTMENTS = [
@@ -91,13 +93,14 @@ export interface EmployeeOnboardingDocuments {
   email: string;
   submittedAt: string;
   isComplete: boolean;
+  dateOfBirth?: string;
 
   // 1. NOC (No Objection Certificate)
   noc: {
     document?: UploadedFileRecord | null;
-    previousOrganization: string;
-    clearanceRefNumber: string;
-    issueDate: string;
+    previousOrganization?: string;
+    clearanceRefNumber?: string;
+    issueDate?: string;
   };
 
   // 2. Aadhar Card

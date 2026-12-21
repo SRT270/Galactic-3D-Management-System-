@@ -21,8 +21,12 @@ import {
   Download,
   ExternalLink,
 } from "lucide-react";
-import { Employee } from "@/features/employees/employee.types";
+import {
+  Employee,
+  EmployeeOnboardingDocuments,
+} from "@/features/employees/employee.types";
 import { EmployeeDocumentsService } from "@/features/employees/employee-documents.service";
+import { EmployeeService } from "@/features/employees/employee.service";
 
 interface EmployeeProfileModalProps {
   isOpen: boolean;
@@ -30,6 +34,7 @@ interface EmployeeProfileModalProps {
   onClose: () => void;
   onEditClick?: () => void;
   onDeleteClick?: () => void;
+  onEmployeeUpdated?: (employee: Employee) => void;
   canEdit?: boolean;
   canDelete?: boolean;
 }
@@ -40,12 +45,17 @@ export function EmployeeProfileModal({
   onClose,
   onEditClick,
   onDeleteClick,
+  onEmployeeUpdated,
   canEdit = false,
   canDelete = false,
 }: EmployeeProfileModalProps) {
-  const [documents, setDocuments] = React.useState<any>(null);
+  const [documents, setDocuments] = React.useState<EmployeeOnboardingDocuments | null>(null);
   const [documentsLoading, setDocumentsLoading] = React.useState(false);
   const [documentsError, setDocumentsError] = React.useState("");
+  const [dateOfBirthDraft, setDateOfBirthDraft] = React.useState("");
+  const [dateOfBirthSaving, setDateOfBirthSaving] = React.useState(false);
+  const [dateOfBirthError, setDateOfBirthError] = React.useState("");
+  const [dateOfBirthSaved, setDateOfBirthSaved] = React.useState(false);
   const [previewDoc, setPreviewDoc] = React.useState<{ name: string; url: string; type: string } | null>(null);
 
   React.useEffect(() => {
@@ -53,10 +63,15 @@ export function EmployeeProfileModal({
     if (isOpen && employee) {
       setDocuments(null);
       setDocumentsError("");
+      setDateOfBirthDraft(employee.dateOfBirth ?? "");
+      setDateOfBirthError("");
+      setDateOfBirthSaved(false);
       setDocumentsLoading(true);
       EmployeeDocumentsService.getEmployeeDocuments(employee.employeeId)
         .then((docs) => {
-          if (isCurrent) setDocuments(docs);
+          if (isCurrent) {
+            setDocuments(docs);
+          }
         })
         .catch((error) => {
           console.error("Failed to load employee onboarding documents:", error);
@@ -77,6 +92,33 @@ export function EmployeeProfileModal({
       isCurrent = false;
     };
   }, [employee, isOpen]);
+
+  const handleSaveDateOfBirth = async () => {
+    if (!employee) return;
+    setDateOfBirthError("");
+    setDateOfBirthSaved(false);
+
+    if (!dateOfBirthDraft) {
+      setDateOfBirthError("Enter a Date of Birth before saving.");
+      return;
+    }
+
+    setDateOfBirthSaving(true);
+    try {
+      const updatedEmployee = await EmployeeService.updateEmployee(employee.id, {
+        dateOfBirth: dateOfBirthDraft,
+      });
+      setDateOfBirthDraft(updatedEmployee.dateOfBirth ?? "");
+      onEmployeeUpdated?.(updatedEmployee);
+      setDateOfBirthSaved(true);
+    } catch (error) {
+      setDateOfBirthError(
+        error instanceof Error ? error.message : "Failed to update Date of Birth.",
+      );
+    } finally {
+      setDateOfBirthSaving(false);
+    }
+  };
 
   const handleDownload = async (
     record: { fileData?: string; fileName?: string; fileType?: string } | null | undefined,
@@ -199,6 +241,53 @@ export function EmployeeProfileModal({
               Phone Number
             </span>
             <p className="font-semibold text-foreground font-mono">{employee.phone}</p>
+          </div>
+
+          <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-1">
+            <span className="text-[10px] uppercase font-mono text-muted-foreground flex items-center gap-1.5">
+              <Calendar className="h-3 w-3 text-primary" />
+              Date of Birth
+            </span>
+            {canEdit ? (
+              <>
+                <input
+                  type="date"
+                  aria-label="Date of Birth"
+                  value={dateOfBirthDraft}
+                  disabled={dateOfBirthSaving}
+                  onChange={(event) => {
+                    setDateOfBirthDraft(event.target.value);
+                    setDateOfBirthError("");
+                    setDateOfBirthSaved(false);
+                  }}
+                  className="w-full rounded-lg border border-border bg-background px-2.5 py-2 font-mono text-xs text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-60"
+                />
+                <div className="flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveDateOfBirth()}
+                    disabled={dateOfBirthSaving || !dateOfBirthDraft}
+                    className="rounded-md bg-primary px-2.5 py-1.5 text-[10px] font-bold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {dateOfBirthSaving ? "Saving..." : "Save DOB"}
+                  </button>
+                  {dateOfBirthSaved && (
+                    <span className="text-[10px] font-semibold text-emerald-600" role="status">
+                      Saved
+                    </span>
+                  )}
+                </div>
+                {dateOfBirthError && (
+                  <p className="text-[10px] text-destructive" role="alert">
+                    {dateOfBirthError}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="font-semibold text-foreground font-mono">
+                {employee.dateOfBirth || "Not provided"}
+              </p>
+            )}
           </div>
 
           <div className="p-3.5 rounded-2xl border border-border bg-muted/20 space-y-1">
@@ -365,7 +454,7 @@ export function EmployeeProfileModal({
                   {documents?.pan?.panNumber || "Not provided"}
                 </p>
                 <p className="text-[10px] text-muted-foreground truncate">
-                  DOB: {documents?.pan?.dob || "N/A"}
+                  PAN DOB: {documents?.pan?.dob || "N/A"}
                 </p>
               </div>
 

@@ -59,6 +59,7 @@ export interface Database {
           last_name: string;
           email: string;
           phone: string | null;
+          date_of_birth: string | null;
           department: string;
           designation: string;
           joining_date: string;
@@ -76,6 +77,7 @@ export interface Database {
           last_name: string;
           email: string;
           phone?: string | null;
+          date_of_birth?: string | null;
           department: string;
           designation: string;
           joining_date?: string;
@@ -93,6 +95,7 @@ export interface Database {
           last_name?: string;
           email?: string;
           phone?: string | null;
+          date_of_birth?: string | null;
           department?: string;
           designation?: string;
           joining_date?: string;

@@ -12,6 +12,7 @@ function mapEmployeeRow(d: any) {
     fullName: [d.first_name, d.last_name].filter(Boolean).join(" "),
     email: d.email,
     phone: d.phone || "",
+    dateOfBirth: d.date_of_birth,
     department: d.department,
     designation: d.designation,
     joiningDate: d.joining_date,
@@ -21,6 +22,26 @@ function mapEmployeeRow(d: any) {
     createdAt: d.created_at,
     updatedAt: d.updated_at,
   };
+}
+
+function isValidDateOfBirth(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(0, 0, 0, 0);
+
+  return (
+    year > 0 &&
+    date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day
+  );
 }
 
 export async function PATCH(request: NextRequest) {
@@ -149,6 +170,13 @@ export async function PATCH(request: NextRequest) {
     if (!phone) {
       return Response.json(
         { ok: false, error: "Phone number is required." },
+        { status: 400 }
+      );
+    }
+
+    if (body.dateOfBirth !== undefined && !isValidDateOfBirth(body.dateOfBirth)) {
+      return Response.json(
+        { ok: false, error: "Enter a valid Date of Birth." },
         { status: 400 }
       );
     }
@@ -287,6 +315,10 @@ export async function PATCH(request: NextRequest) {
       email: nextEmail,
       phone,
     };
+
+    if (body.dateOfBirth !== undefined) {
+      employeePatch.date_of_birth = body.dateOfBirth;
+    }
 
     if (isAdmin && !body.selfService) {
       if (body.department !== undefined) employeePatch.department = String(body.department);

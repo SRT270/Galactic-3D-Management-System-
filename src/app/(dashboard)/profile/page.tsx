@@ -204,6 +204,10 @@ export default function ProfilePage() {
               <span>{employee?.phone || "+91 98450 11000"}</span>
             </div>
             <div className="flex items-center gap-3 text-muted-foreground">
+              <Calendar className="h-4 w-4 text-primary shrink-0" />
+              <span>Date of Birth: {employee?.dateOfBirth || "Not provided"}</span>
+            </div>
+            <div className="flex items-center gap-3 text-muted-foreground">
               <Building2 className="h-4 w-4 text-primary shrink-0" />
               <span>{employee?.department || user?.department}</span>
             </div>
@@ -326,7 +330,7 @@ export default function ProfilePage() {
                       <strong>PAN Number:</strong> <span className="font-mono">{documents.pan.panNumber}</span>
                     </p>
                     <p>
-                      <strong>Date of Birth:</strong> {documents.pan.dob}
+                      <strong>Date of Birth (as per PAN):</strong> {documents.pan.dob}
                     </p>
                     {documents.pan.document && (
                       <span className="inline-block mt-1 text-[10px] font-mono text-primary bg-primary/10 px-2 py-0.5 rounded">

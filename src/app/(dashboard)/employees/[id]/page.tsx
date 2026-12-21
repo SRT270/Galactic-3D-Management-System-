@@ -5,7 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, Mail, Phone, Calendar, Briefcase, Building2, User, ShieldCheck, CreditCard, Landmark, FileText, FileBadge, Edit2, Trash2 } from "lucide-react";
 import { EmployeeService } from "@/features/employees/employee.service";
-import { Employee } from "@/features/employees/employee.types";
+import {
+  Employee,
+  EmployeeOnboardingDocuments,
+} from "@/features/employees/employee.types";
 import { useAuth } from "@/features/auth/auth-context";
 import { EmployeeDocumentsService } from "@/features/employees/employee-documents.service";
 import { EditEmployeeDialog } from "@/components/employees/EditEmployeeDialog";
@@ -17,7 +20,7 @@ export default function EmployeeDetailPage() {
   const isAdmin = user?.role === "ADMIN / HR";
 
   const [employee, setEmployee] = React.useState<Employee | null>(null);
-  const [documents, setDocuments] = React.useState<any>(null);
+  const [documents, setDocuments] = React.useState<EmployeeOnboardingDocuments | null>(null);
   const [loading, setLoading] = React.useState(true);
   const [showEditModal, setShowEditModal] = React.useState(false);
 
@@ -159,6 +162,16 @@ export default function EmployeeDetailPage() {
           <div className="p-4 rounded-2xl border border-border bg-muted/20 space-y-1">
             <span className="text-[10px] uppercase font-mono text-muted-foreground flex items-center gap-1.5">
               <Calendar className="h-3.5 w-3.5 text-primary" />
+              Date of Birth
+            </span>
+            <p className="text-sm font-semibold text-foreground font-mono">
+              {employee?.dateOfBirth || "Not provided"}
+            </p>
+          </div>
+
+          <div className="p-4 rounded-2xl border border-border bg-muted/20 space-y-1">
+            <span className="text-[10px] uppercase font-mono text-muted-foreground flex items-center gap-1.5">
+              <Calendar className="h-3.5 w-3.5 text-primary" />
               Joining Date
             </span>
             <p className="text-sm font-semibold text-foreground font-mono">{employee.joiningDate}</p>
@@ -237,7 +250,7 @@ export default function EmployeeDetailPage() {
                 {documents?.pan?.panNumber || "Not submitted"}
               </p>
               <p className="text-[11px] text-muted-foreground">
-                DOB: {documents?.pan?.dob || "N/A"}
+                PAN DOB: {documents?.pan?.dob || "N/A"}
               </p>
             </div>
 

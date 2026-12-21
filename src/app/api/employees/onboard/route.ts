@@ -27,6 +27,7 @@ function mapEmployeeRow(d: any) {
     fullName: [d.first_name, d.last_name].filter(Boolean).join(" "),
     email: d.email,
     phone: d.phone || "",
+    dateOfBirth: d.date_of_birth,
     department: d.department,
     designation: d.designation,
     joiningDate: d.joining_date,

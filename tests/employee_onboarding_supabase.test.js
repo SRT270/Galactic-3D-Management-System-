@@ -279,6 +279,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
         last_name: "Patel",
         email: "ramesh.patel@galactic-3d.com",
         phone: "+91 98450 12345",
+        date_of_birth: "1998-04-12",
         department: "Tech Department",
         designation: "Additive Engineer",
         joining_date: "2026-12-08",
@@ -338,6 +339,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
     const found = await EmployeeService.getEmployees({ search: "ramesh" });
     assert.strictEqual(found.length, 1);
     assert.strictEqual(found[0].employeeId, "G3D-EMP-002");
+    assert.strictEqual(found[0].dateOfBirth, "1998-04-12");
 
     const signedIn = await AuthService.signIn("ramesh.patel@galactic-3d.com", "Galactic@3D");
     assert.strictEqual(signedIn.employeeId, "G3D-EMP-002");
@@ -362,6 +364,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
         last_name: "Rokaya",
         email: "sneharokaya.srt27@gmail.com",
         phone: "+91 98450 11001",
+        date_of_birth: null,
         department: "Administration & HR",
         designation: "Head of HR",
         employment_type: "Full-Time",
@@ -376,6 +379,7 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
         last_name: "Patel",
         email: "ramesh.patel@galactic-3d.com",
         phone: "+91 98450 12345",
+        date_of_birth: null,
         department: "Tech Department",
         designation: "Engineer",
         employment_type: "Full-Time",
@@ -484,12 +488,14 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
         lastName: "Rokaya T",
         email: "sneharokaya.srt27@gmail.com",
         phone: "+91 98450 99999",
+        dateOfBirth: "1990-05-12",
         selfService: true,
       }),
     });
     assert.strictEqual(selfRes.status, 200);
     const selfBody = await selfRes.json();
     assert.strictEqual(selfBody.employee.phone, "+91 98450 99999");
+    assert.strictEqual(selfBody.employee.dateOfBirth, "1990-05-12");
     assert.strictEqual(createUserCalls, 0);
     assert.strictEqual(authUpdateCalls, 0);
 
@@ -508,14 +514,24 @@ test("Supabase Employee Onboarding API & Idempotent Retry Suite", async (t) => {
         id: "emp-row-2",
         newEmployeeId: "G3D-EMP-020",
         email: "ramesh.new@galactic-3d.com",
+        dateOfBirth: "1998-04-12",
       }),
     });
     assert.strictEqual(editRes.status, 200);
     const editBody = await editRes.json();
     assert.strictEqual(editBody.employee.employeeId, "G3D-EMP-020");
     assert.strictEqual(editBody.employee.email, "ramesh.new@galactic-3d.com");
+    assert.strictEqual(editBody.employee.dateOfBirth, "1998-04-12");
     assert.strictEqual(authUpdateCalls, 1);
     assert.strictEqual(profiles[1].role, "EMPLOYEE");
+
+    const invalidDobRes = await route.PATCH({
+      json: async () => ({
+        id: "emp-row-2",
+        dateOfBirth: "2000-02-30",
+      }),
+    });
+    assert.strictEqual(invalidDobRes.status, 400);
   });
 
   await t.test("Personal Profile tab removed and Settings includes Statutory Documents & Employee ID edit", () => {

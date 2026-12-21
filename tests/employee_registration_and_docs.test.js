@@ -94,9 +94,7 @@ function isValidFileType(fileName, mimeType) {
 
 function submitOnboardingDocuments(employeeId, docs) {
   if (!employeeId) throw new Error("Employee ID required.");
-  if (!docs.noc || !docs.noc.previousOrganization || !docs.noc.clearanceRefNumber) {
-    throw new Error("NOC details required.");
-  }
+  if (!docs.dateOfBirth) throw new Error("Date of Birth required.");
   if (!docs.aadhar || !docs.aadhar.aadharNumber || docs.aadhar.aadharNumber.replace(/\s/g, "").length < 12) {
     throw new Error("Valid 12-digit Aadhar number required.");
   }
@@ -182,10 +180,8 @@ test("Employee Registration & Onboarding Document Verification Suite", async (t)
 
     // Submitting complete documents with accompanying information
     const submitted = submitOnboardingDocuments(newEmpId, {
+      dateOfBirth: "1994-06-15",
       noc: {
-        previousOrganization: "BHEL Aerospace",
-        clearanceRefNumber: "BHEL/NOC/2026/001",
-        issueDate: "2026-01-10",
         document: { fileName: "noc.pdf", fileType: "application/pdf" },
       },
       aadhar: {
@@ -211,20 +207,19 @@ test("Employee Registration & Onboarding Document Verification Suite", async (t)
     assert.strictEqual(DOCUMENTS_STORE[newEmpId].isComplete, true);
     assert.strictEqual(DOCUMENTS_STORE[newEmpId].bankDetails.bankName, "HDFC Bank");
     assert.strictEqual(DOCUMENTS_STORE[newEmpId].aadhar.aadharNumber, "1234 5678 9012");
+    assert.strictEqual(DOCUMENTS_STORE[newEmpId].dateOfBirth, "1994-06-15");
   });
 
   await t.test("Submission fails if mandatory accompanying information is missing", () => {
     assert.throws(
-      () =>
-        submitOnboardingDocuments("G3D-EMP-004", {
-          noc: { previousOrganization: "" }, // missing
-        }),
-      /NOC details required/
+      () => submitOnboardingDocuments("G3D-EMP-004", { dateOfBirth: "" }),
+      /Date of Birth required/
     );
 
     assert.throws(
       () =>
         submitOnboardingDocuments("G3D-EMP-004", {
+          dateOfBirth: "1998-04-12",
           noc: { previousOrganization: "DRDO", clearanceRefNumber: "REF-1" },
           aadhar: { aadharNumber: "123" }, // invalid length
         }),

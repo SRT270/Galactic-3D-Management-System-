@@ -414,7 +414,10 @@ export default function SettingsPage() {
                     <FileBadge className="h-3.5 w-3.5 text-primary" />
                     1. No Objection Certificate (NOC)
                   </span>
-                  {documents?.noc ? (
+                  {documents?.noc?.document ||
+                  documents?.noc?.previousOrganization ||
+                  documents?.noc?.clearanceRefNumber ||
+                  documents?.noc?.issueDate ? (
                     <span className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                       <Check className="h-3 w-3" /> Submitted
                     </span>
@@ -424,15 +427,27 @@ export default function SettingsPage() {
                     </span>
                   )}
                 </div>
-                {documents?.noc ? (
+                {documents?.noc?.document ||
+                documents?.noc?.previousOrganization ||
+                documents?.noc?.clearanceRefNumber ||
+                documents?.noc?.issueDate ? (
                   <div className="text-[11px] space-y-1 text-muted-foreground">
-                    <p><strong>Previous Org:</strong> {documents.noc.previousOrganization}</p>
-                    <p><strong>Ref No:</strong> {documents.noc.clearanceRefNumber}</p>
-                    <p><strong>Issue Date:</strong> {documents.noc.issueDate}</p>
+                    {documents.noc.previousOrganization && (
+                      <p><strong>Previous Org:</strong> {documents.noc.previousOrganization}</p>
+                    )}
+                    {documents.noc.clearanceRefNumber && (
+                      <p><strong>Ref No:</strong> {documents.noc.clearanceRefNumber}</p>
+                    )}
+                    {documents.noc.issueDate && (
+                      <p><strong>Issue Date:</strong> {documents.noc.issueDate}</p>
+                    )}
+                    {documents.noc.document && (
+                      <p><strong>NOC File:</strong> {documents.noc.document.fileName}</p>
+                    )}
                   </div>
                 ) : (
                   <p className="text-[11px] text-muted-foreground italic">
-                    Clearance from previous institution pending upload.
+                    NOC can be uploaded later.
                   </p>
                 )}
               </div>
@@ -486,7 +501,7 @@ export default function SettingsPage() {
                 {documents?.pan ? (
                   <div className="text-[11px] space-y-1 text-muted-foreground">
                     <p><strong>PAN Number:</strong> <span className="font-mono">{documents.pan.panNumber}</span></p>
-                    <p><strong>Date of Birth:</strong> {documents.pan.dob}</p>
+                    <p><strong>Date of Birth (as per PAN):</strong> {documents.pan.dob}</p>
                   </div>
                 ) : (
                   <p className="text-[11px] text-muted-foreground italic">

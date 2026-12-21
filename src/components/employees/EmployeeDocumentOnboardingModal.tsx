@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { EmployeeDocumentsService } from "@/features/employees/employee-documents.service";
+import { EmployeeService } from "@/features/employees/employee.service";
 import { EmployeeOnboardingDocuments, UploadedFileRecord } from "@/features/employees/employee.types";
 import { UserProfile } from "@/features/auth/auth.types";
 
@@ -38,20 +39,15 @@ export function EmployeeDocumentOnboardingModal({
   const [bankFile, setBankFile] = React.useState<UploadedFileRecord | null>(null);
 
   // Accompanying Form Information
-  // 1. NOC Info
-  const [previousOrganization, setPreviousOrganization] = React.useState("");
-  const [clearanceRefNumber, setClearanceRefNumber] = React.useState("");
-  const [nocIssueDate, setNocIssueDate] = React.useState(new Date().toISOString().split("T")[0]);
-
-  // 2. Aadhar Info
   const [aadharNumber, setAadharNumber] = React.useState("");
   const [nameOnAadhar, setNameOnAadhar] = React.useState(user.fullName || "");
+  const [dateOfBirth, setDateOfBirth] = React.useState("");
 
-  // 3. PAN Info
+  // PAN Info
   const [panNumber, setPanNumber] = React.useState("");
-  const [dob, setDob] = React.useState("1995-01-01");
+  const [dob, setDob] = React.useState("");
 
-  // 4. Bank Info
+  // Bank Info
   const [bankName, setBankName] = React.useState("");
   const [accountNumber, setAccountNumber] = React.useState("");
   const [confirmAccountNumber, setConfirmAccountNumber] = React.useState("");
@@ -91,9 +87,8 @@ export function EmployeeDocumentOnboardingModal({
     e.preventDefault();
     setError("");
 
-    // Validate Accompanying Information
-    if (!previousOrganization.trim() || !clearanceRefNumber.trim()) {
-      setError("Please provide previous organization and clearance reference for NOC.");
+    if (!dateOfBirth) {
+      setError("Please enter your Date of Birth.");
       return;
     }
 
@@ -126,9 +121,6 @@ export function EmployeeDocumentOnboardingModal({
         isComplete: true,
         noc: {
           document: nocFile,
-          previousOrganization: previousOrganization.trim(),
-          clearanceRefNumber: clearanceRefNumber.trim(),
-          issueDate: nocIssueDate,
         },
         aadhar: {
           document: aadharFile,
@@ -150,6 +142,7 @@ export function EmployeeDocumentOnboardingModal({
         },
       };
 
+      await EmployeeService.updateEmployee(user.employeeId, { dateOfBirth });
       await EmployeeDocumentsService.saveEmployeeDocuments(user.employeeId, payload);
       setSuccess(true);
       setTimeout(() => {
@@ -214,6 +207,17 @@ export function EmployeeDocumentOnboardingModal({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-6">
+          <div className="max-w-sm space-y-1 text-xs">
+            <label className="font-semibold text-foreground">Date of Birth *</label>
+            <input
+              type="date"
+              required
+              value={dateOfBirth}
+              onChange={(e) => setDateOfBirth(e.target.value)}
+              className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+            />
+          </div>
+
           {/* 1. NOC (No Objection Certificate) Card */}
           <div className="p-4 sm:p-5 rounded-2xl border border-border bg-muted/20 space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
@@ -223,47 +227,12 @@ export function EmployeeDocumentOnboardingModal({
                 </div>
                 <div>
                   <h2 className="text-sm font-bold text-foreground">1. No Objection Certificate (NOC)</h2>
-                  <p className="text-[11px] text-muted-foreground">Upload clearance from previous organization or institution</p>
+                  <p className="text-[11px] text-muted-foreground">Upload your NOC document, if available</p>
                 </div>
               </div>
               <span className="text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-primary/10 text-primary">
                 Images or PDF
               </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="space-y-1">
-                <label className="font-semibold text-foreground">Previous Employer / Organization *</label>
-                <input
-                  type="text"
-                  required
-                  value={previousOrganization}
-                  onChange={(e) => setPreviousOrganization(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="font-semibold text-foreground">NOC / Clearance Reference No. *</label>
-                <input
-                  type="text"
-                  required
-                  value={clearanceRefNumber}
-                  onChange={(e) => setClearanceRefNumber(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
-
-              <div className="space-y-1 sm:col-span-2">
-                <label className="font-semibold text-foreground">Issue Date *</label>
-                <input
-                  type="date"
-                  required
-                  value={nocIssueDate}
-                  onChange={(e) => setNocIssueDate(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                />
-              </div>
             </div>
 
             {/* NOC File Upload */}
@@ -338,6 +307,7 @@ export function EmployeeDocumentOnboardingModal({
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
                 />
               </div>
+
             </div>
 
             {/* Aadhar File Upload */}

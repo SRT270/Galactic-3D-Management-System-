@@ -277,6 +277,7 @@ export default function EmployeesPage() {
         onClose={() => setShowViewModal(false)}
         canEdit={isAdmin}
         canDelete={isAdmin && selectedEmployee?.employeeId !== user?.employeeId}
+        onEmployeeUpdated={handleEmployeeUpdated}
         onEditClick={() => setShowEditModal(true)}
         onDeleteClick={() => {
           if (selectedEmployee) {
