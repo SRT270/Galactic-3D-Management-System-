@@ -9,6 +9,7 @@ A modern, secure, and production‑ready Human Resource Management System built 
 - Attendance tracking with **Office**, **WFH**, and **Leave** modes.
 - Leave requests, approvals, and audit trails.
 - Kanban‑style task board split by department.
+- Intern weekly reviews with separate intern and mentor editing.
 - Exportable reports (CSV/Excel) for HR analytics.
 - Real‑time notifications and theming (light/dark/system).
 
@@ -31,6 +32,7 @@ A modern, secure, and production‑ready Human Resource Management System built 
 | My Day (`/my-day`) | Full access | Personal workspace |
 | Employee Directory (`/employees`) | Add / Edit / Deactivate | View active colleagues |
 | Attendance Register (`/attendance`) | Edit / Delete / Log | Read‑only |
+| Intern Weekly Review (`/intern-weekly-review`) | Create own review; view all reviews; edit own Sections 01–04 and all Sections 05–07 | Create and edit own Sections 01–04; view own review |
 | Leave Management (`/leave`) | Approve / Reject | Apply & view balance |
 | Task Management (`/tasks`) | Create / Assign / Manage | Create & update own tasks |
 | Reports (`/reports`) | Full analytics & exports | Export own data |

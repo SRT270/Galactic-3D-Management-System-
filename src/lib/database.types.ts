@@ -381,6 +381,33 @@ export interface Database {
           legacy_id?: string | null;
         };
       };
+      intern_weekly_reviews: {
+        Row: {
+          id: string;
+          intern_employee_id: string;
+          mentor_employee_id: string;
+          review_date: string;
+          intern_data: Json;
+          mentor_data: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          intern_employee_id: string;
+          mentor_employee_id: string;
+          review_date: string;
+          intern_data: Json;
+          mentor_data?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          intern_data?: Json;
+          mentor_data?: Json;
+          updated_at?: string;
+        };
+      };
       audit_logs: {
         Row: {
           id: string;
