@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useAuth } from "@/features/auth/auth-context";
 import { NotificationItem, NotificationCategory } from "@/features/notifications/notification.types";
 import { NotificationService } from "@/features/notifications/notification.service";
+import { formatNotificationTime } from "@/features/notifications/notification-time";
 
 export default function NotificationsPage() {
   const { user } = useAuth();
@@ -211,7 +212,7 @@ export default function NotificationsPage() {
 
                   <div className="flex items-center gap-3 pt-1">
                     <span className="text-[10px] text-muted-foreground font-mono">
-                      {item.timeAgo || new Date(item.createdAt).toLocaleTimeString()}
+                      {formatNotificationTime(item.createdAt)}
                     </span>
                     {item.link && (
                       <Link

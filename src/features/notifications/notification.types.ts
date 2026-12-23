@@ -14,5 +14,4 @@ export interface NotificationItem {
   link?: string;
   isRead: boolean;
   createdAt: string;
-  timeAgo?: string;
 }

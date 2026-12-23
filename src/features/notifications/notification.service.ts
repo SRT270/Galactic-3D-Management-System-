@@ -51,7 +51,6 @@ export class NotificationService {
       link: row.link || undefined,
       isRead: row.is_read,
       createdAt: row.created_at,
-      timeAgo: "Just now",
     };
   }
 
@@ -171,7 +170,6 @@ export class NotificationService {
           link: input.link,
           isRead: false,
           createdAt: new Date().toISOString(),
-          timeAgo: "Just now",
         }))
       );
       this.saveStored(items);
